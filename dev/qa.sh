@@ -14,6 +14,7 @@ set -Eeuo pipefail
 #   dev/qa.sh <app-binary> <script.jsonl>...
 #   CLOUD_CONTACTS_QA_SHOTS=<dir>  where a script's `shot` paths are written (default: a scratch directory, removed)
 #   OMUI_QA_TIMEOUT=120            seconds before one script's run is stopped
+#   CLOUD_CONTACTS_QA_JOBS=1       how many scripts run at once (default: one for each processor)
 (( $# >= 2 )) || { echo "usage: dev/qa.sh <app-binary> <script.jsonl>..." >&2; exit 2; }
 app=$(realpath -- "$1")
 shift
@@ -39,7 +40,13 @@ stop() {
   [[ -z $root ]] || rm -rf -- "$root"
   root=""
 }
-trap 'status=$?; stop; [[ -z $shots_root ]] || rm -rf -- "$shots_root"; exit "$status"' EXIT
+# What the scripts' runs print, and how each ended, until it is shown.
+logs=$(mktemp -d /tmp/cloud-contacts-qa-logs.XXXXXX)
+pids=()
+trap 'status=$?
+  for pid in "${pids[@]}"; do kill -TERM "$pid" 2>/dev/null || true; done
+  wait
+  rm -rf -- "$logs"; [[ -z $shots_root ]] || rm -rf -- "$shots_root"; exit "$status"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 if [[ -n ${CLOUD_CONTACTS_QA_SHOTS:-} ]]; then
@@ -56,11 +63,15 @@ run() {
   mkdir -p "$root"/{home,config,state,data,cache,runtime}
   chmod 700 "$root/runtime"
 
-  # A display number and input port from this script's PID and the script's place, so that neither two runs at once
-  # nor two scripts one after the other share one. broadwayd listens on that port on 127.0.0.1 alone, where omui sends
-  # key presses as broadway's web page would.
+  # A display number and input port from this script's PID and the script's place, so that no two scripts of a run
+  # share one, and two runs at once seldom. broadwayd listens on that port on 127.0.0.1 alone, where omui sends key
+  # presses as broadway's web page would. Where another run (another checkout's, another app's) holds the port,
+  # broadwayd would start without it and take no key: the one 800 on is tried, which no script of this run has.
   local display=$(( 100 + ($$ * 8 + index) % 800 ))
   local port=$(( 8080 + display ))
+  while (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; do
+    display=$(( display + 800 )) port=$(( port + 800 ))
+  done
   XDG_RUNTIME_DIR=$root/runtime gtk4-broadwayd --address 127.0.0.1 --port "$port" ":$display" \
     >"$root/broadwayd.log" 2>&1 &
   broadway_pid=$!
@@ -129,13 +140,34 @@ run() {
   return "$status"
 }
 
-failed=0
+# The scripts run side by side, as many at once as this machine has processors (CLOUD_CONTACTS_QA_JOBS): each has its
+# own display, port, home and fakes, and most of a run is the window waiting. What each said is printed whole, in the
+# order given, once it is done.
+one() {
+  local status=0
+  trap stop EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  run "$1" "$2" || status=$?
+  stop
+  if (( status == 0 )); then echo "qa: passed"; else echo "qa: failed with status $status"; fi
+  echo "$status" >"$logs/$2.status"
+}
+
+jobs=${CLOUD_CONTACTS_QA_JOBS:-$(nproc)}
 index=0
 for script in "$@"; do
-  status=0
-  run "$(realpath -- "$script")" "$index" || status=$?
+  while (( $(jobs -rp | wc -l) >= jobs )); do wait -n || true; done
+  (one "$(realpath -- "$script")" "$index") >"$logs/$index.log" 2>&1 &
+  pids+=($!)
   index=$(( index + 1 ))
-  stop
-  if (( status == 0 )); then echo "qa: passed"; else echo "qa: failed with status $status"; failed=1; fi
 done
+failed=0
+for index in "${!pids[@]}"; do
+  wait "${pids[index]}" 2>/dev/null || true
+  cat "$logs/$index.log"
+  # No status: the run was stopped before it could say.
+  [[ $(cat "$logs/$index.status" 2>/dev/null) == 0 ]] || failed=1
+done
+pids=()
 exit "$failed"
