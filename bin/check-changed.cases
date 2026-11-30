@@ -1,0 +1,82 @@
+# Examples for bin/check-changed.rules, which bin/test-check-changed holds it to: changed paths, `=>`, and what
+# runs for them: groups, `nothing`, or `everything`. Every line of the rules needs a path here that it matches.
+
+# One crate, compiled together and driven by the window QA.
+crates/cloud-contacts/src/book.rs                       => rust qa
+crates/cloud-contacts/src/bin/app/window.rs             => rust qa
+crates/cloud-contacts/src/i18n/en.json                  => rust qa
+crates/cloud-contacts/Cargo.toml                        => rust qa
+crates/cloud-contacts/data/cloud-contacts.desktop       => rust qa
+# The fakes the window QA runs on are the tests' own.
+crates/cloud-contacts/tests/fake-gws                    => rust qa
+crates/cloud-contacts/examples/fake_contacts.rs         => rust qa
+
+# The window QA's own.
+dev/qa.sh                                               => qa
+dev/qa/edit.jsonl                                       => qa
+dev/qa/da.json                                          => qa
+dev/google-people.json                                  => qa
+dev/qa/browse.jsonl dev/qa/mirror.jsonl                 => qa
+
+# Read by the crate from outside its folder.
+README.md                                               => rust
+skills/cloud-contacts/SKILL.md                          => rust
+packaging/aur/cloud-contacts/PKGBUILD                   => rust
+packaging/cloud-contacts-app                            => rust
+packaging/check-links.sh                                => rust qa
+
+# What the build and the check are made of.
+Cargo.toml                                              => everything
+Cargo.lock                                              => everything
+rustfmt.toml                                            => everything
+bin/check                                               => everything
+bin/check-changed                                       => everything
+bin/check-changed.rules                                 => everything
+bin/check-changed.cases                                 => everything
+bin/test-check-changed                                  => everything
+.githooks/pre-push                                      => everything
+.github/workflows/check.yml                             => everything
+.github/workflows/packages.yml                          => everything
+
+# What always runs covers these, or nothing does.
+AGENTS.md                                               => nothing
+CLAUDE.md                                               => nothing
+SHARED_SUPPORT.md                                       => nothing
+THIRD_PARTY_NOTICES.md                                  => nothing
+LICENSE                                                 => nothing
+NOTICE                                                  => nothing
+docs/screenshots/contacts.png                           => nothing
+.agents/skills/faster-ci/SKILL.md                       => nothing
+.agents/skills/faster-ci/scripts/ci-times               => nothing
+.claude/skills/faster-ci                                => nothing
+.agents/skills/faster-ci/SKILL.md .claude/skills/faster-ci README.md => rust
+.gitignore                                              => nothing
+.git-blame-ignore-revs                                  => nothing
+.github/FUNDING.yml                                     => nothing
+dev/preview.sh                                          => nothing
+shared-support.json                                     => nothing
+bin/check-shared-support                                => nothing
+bin/arch-run                                            => nothing
+bin/build-package                                       => nothing
+bin/release                                             => nothing
+bin/verify-release                                      => nothing
+packaging/repo/install.sh                               => nothing
+packaging/repo/test_arch.py                             => nothing
+packaging/systemd/cloud-contacts-mirror.timer           => nothing
+packaging/test-check-links.sh                           => nothing
+
+# Together: every rule a path matches counts, and one path that means everything decides.
+AGENTS.md README.md                                     => rust
+README.md dev/qa/edit.jsonl                             => rust qa
+AGENTS.md dev/qa/edit.jsonl docs/screenshots/contacts.png => qa
+AGENTS.md Cargo.lock                                    => everything
+dev/qa/edit.jsonl .github/workflows/check.yml           => everything
+
+# A path no rule covers is everything, alone or among others, and so is a file beside one that has a rule.
+web/index.html                                          => everything
+AGENTS.md scripts/new.sh                                => everything
+dev/new-tool.sh                                         => everything
+packaging/aur/cloud-contacts/cloud-contacts.install     => everything
+bin/new-script                                          => everything
+README.md.orig                                          => everything
+Makefile                                                => everything

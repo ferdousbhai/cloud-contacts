@@ -1,7 +1,13 @@
 #!/bin/bash
-# Every check a change must pass, run on this machine. .githooks/pre-push runs it before a push
+# Every check a change must pass, run on this machine. .githooks/pre-push runs it before a push, with --changed
 # (NO_CHECK=1 skips it); enable the hook once per clone with `git config core.hooksPath .githooks`.
 # `bin/check --deep` also runs the random-exploration suites (#[ignore = "deep: ..."]).
+#
+# `bin/check --changed [BASE]` runs only the groups of checks that the files differing between BASE and the working
+# tree can affect, by the table in bin/check-changed.rules, and first says which and why; `--list` says it and runs
+# nothing. BASE defaults to where HEAD left the remote's default branch. In any doubt it runs everything, as
+# CHECK_ALL=1 makes it. The hook and a push to main in CI run it so; a tag's run, the nightly one and a release are
+# checked in full.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
@@ -11,10 +17,44 @@ unset XDG_CONFIG_HOME
 
 step() { printf '\n==> %s\n' "$*"; }
 
+usage() { echo "usage: bin/check [--deep] [--changed [--list] [BASE]]" >&2; exit 2; }
+deep=0 changed=0 list=0 base=""
+for argument in "$@"; do
+  case $argument in
+    --deep) deep=1 ;;
+    --changed) changed=1 ;;
+    --list) list=1 ;;
+    -*) usage ;;
+    *) [[ -z $base ]] || usage; base=$argument ;;
+  esac
+done
+((changed)) || [[ $list == 0 && -z $base ]] || usage
+
+# Whether a group of checks runs: all do, unless --changed found that the change cannot affect one. A selector that
+# cannot be read, or fails, leaves all of them running.
+CHANGED_RUN=everything CHANGED_GROUPS=()
+selected() { [[ $CHANGED_RUN == everything || " $CHANGED_RUN " == *" $1 "* || " ${CHANGED_GROUPS[*]} " != *" $1 "* ]]; }
+if ((changed)); then
+  step "what this change affects (bin/check-changed.rules)"
+  # shellcheck source=bin/check-changed
+  if source bin/check-changed 2>/dev/null; then
+    changed_select bin/check-changed.rules "$base" || { CHANGED_RUN=everything; echo "everything: the selector failed"; }
+  else
+    CHANGED_RUN=everything
+    echo "everything: bin/check-changed cannot be read"
+  fi
+  # What the checks below go by, said from it, so that the decision above cannot say one thing and the run do another.
+  echo "selected: $CHANGED_RUN"
+  ((list == 0)) || exit 0
+fi
+
 # Vendored support (agent_skill.rs) against its canonical copy in
 # icloud-for-omarchy and the other copies beside it.
 step "shared support"
 python3 bin/check-shared-support
+
+step "what --changed runs (bin/test-check-changed)"
+bin/test-check-changed
 
 # The desktop app needs GTK 4, and a run that left it out without being asked to would pass having checked half:
 # without GTK 4 this fails. NO_APP=1 checks the command line and the library alone, on a machine that has no GTK.
@@ -29,28 +69,40 @@ fi
 
 step "rustfmt (fix with: cargo fmt --all)"
 cargo fmt --all -- --check
-step "clippy"
-cargo clippy --locked --workspace "${features[@]}" --all-targets -- -D warnings
-step "cargo test"
-cargo test --locked --workspace "${features[@]}"
-if [[ ${1:-} == --deep ]]; then
-  step "deep: random exploration"
-  cargo test --locked --workspace "${features[@]}" -- --ignored
+skipped=()
+if selected rust; then
+  step "clippy"
+  cargo clippy --locked --workspace "${features[@]}" --all-targets -- -D warnings
+  step "cargo test"
+  cargo test --locked --workspace "${features[@]}"
+  if ((deep)); then
+    step "deep: random exploration"
+    cargo test --locked --workspace "${features[@]}" -- --ignored
+  fi
+else
+  skipped+=(rust)
 fi
 
 if ((${#features[@]} == 0)); then
-  # The window driven through its flows on the stand-in accounts, on a private broadway display; any GTK warning
-  # fails it. Only this build has omui's QA in it.
-  step "app QA (dev/qa)"
-  cargo build --locked -p cloud-contacts --features qa --bins --examples
-  dev/qa.sh "${CARGO_TARGET_DIR:-target}/debug/cloud-contacts-app" dev/qa/*.jsonl
+  if selected qa; then
+    # The window driven through its flows on the stand-in accounts, on a private broadway display; any GTK warning
+    # fails it. Only this build has omui's QA in it.
+    step "app QA (dev/qa)"
+    cargo build --locked -p cloud-contacts --features qa --bins --examples
+    dev/qa.sh "${CARGO_TARGET_DIR:-target}/debug/cloud-contacts-app" dev/qa/*.jsonl
+  else
+    skipped+=(qa)
+  fi
 fi
 
 # The binaries built above link nothing an older Omarchy ring lacks; the PKGBUILD holds the package's own to the same.
-step "links (packaging/check-links.sh)"
-binaries=("${CARGO_TARGET_DIR:-target}/debug/cloud-contacts")
-((${#features[@]})) || binaries+=("${CARGO_TARGET_DIR:-target}/debug/cloud-contacts-app")
-bash packaging/check-links.sh "${binaries[@]}"
+# Either group builds both, so with neither there is nothing new to look at.
+if selected rust || selected qa; then
+  step "links (packaging/check-links.sh)"
+  binaries=("${CARGO_TARGET_DIR:-target}/debug/cloud-contacts")
+  ((${#features[@]})) || binaries+=("${CARGO_TARGET_DIR:-target}/debug/cloud-contacts-app")
+  bash packaging/check-links.sh "${binaries[@]}"
+fi
 
 step "packaging"
 bash packaging/repo/test.sh
@@ -58,8 +110,13 @@ python3 packaging/repo/test_arch.py
 bash packaging/test-check-links.sh
 # bash -n reads one script (the rest would be its arguments), so one at a time.
 for script in bin/arch-run packaging/aur/cloud-contacts/PKGBUILD packaging/cloud-contacts-app bin/build-package bin/release bin/verify-release \
-  .githooks/pre-push dev/preview.sh dev/qa.sh; do
+  .githooks/pre-push dev/preview.sh dev/qa.sh bin/check-changed bin/test-check-changed; do
   bash -n "$script"
 done
 
-printf '\nAll checks passed.\n'
+if ((${#skipped[@]})); then
+  # Not the full run's line: what was skipped has not passed.
+  printf '\nThe checks this change affects passed. Not run: %s (bin/check runs everything).\n' "${skipped[*]}"
+else
+  printf '\nAll checks passed.\n'
+fi

@@ -1,15 +1,24 @@
 name: Check
-# Every push runs what bin/check runs on a developer's machine: rustfmt, clippy, the library's and the command
-# line's tests, the window driven through dev/qa on a broadway display (any GLib warning fails it), and the
-# installer's tests. Native packages builds the release packages for a version tag.
+# What bin/check runs on a developer's machine: rustfmt, clippy, the library's and the command line's tests, the
+# window driven through dev/qa on a broadway display (any GLib warning fails it), and the installer's tests. Native
+# packages builds the release packages for a version tag.
+#
+# A push to main runs `bin/check --changed` against the commit main was at before it: only the groups of checks the
+# push can affect (bin/check-changed.rules), which the run's summary names with those it skipped, and everything when
+# that commit is not to be had or its own run did not pass. Everything runs for a tag (bin/release takes no other run
+# for a release), a pull request, another branch, a run started by hand, and main every night.
 on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
 permissions:
   contents: read
+  actions: read # whether the run for the commit before a push passed
+# The nightly run is in a group of its own: a push must not cancel it, nor it a push's run.
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
   cancel-in-progress: true
 jobs:
   check:
@@ -25,7 +34,10 @@ jobs:
       - name: Install what the checks need
         run: |
           pacman -Syu --noconfirm --needed base-devel rust git gtk4 python diffutils ttf-jetbrains-mono
+      # With its history, so that the commit main was at before a push is there to compare with.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/cache@v4
         with:
           path: |
@@ -41,11 +53,54 @@ jobs:
         run: |
           sed -i 's/^#en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
           locale-gen
+      # Only a push to main is checked by what it changed, and only on top of a commit whose own run passed: one that
+      # failed or was cancelled (a newer push cancels it) has proven nothing about what it brought, so the next push
+      # is checked in full. The commit is given to bin/check, which runs everything if it is not in the clone or not
+      # an ancestor.
+      - name: What to check
+        id: scope
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          arguments=""
+          if [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF == "refs/heads/${{ github.event.repository.default_branch }}" ]]; then
+            runs="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs"
+            if [[ $BEFORE =~ ^[0-9a-f]{40}$ && ! $BEFORE =~ ^0+$ ]] \
+              && curl --fail --silent --show-error --location --retry 2 -H "Authorization: Bearer $GH_TOKEN" \
+                -H 'Accept: application/vnd.github+json' "$runs?head_sha=$BEFORE&status=success&per_page=1" \
+                | python3 -c 'import json, sys; sys.exit(0 if json.load(sys.stdin)["total_count"] > 0 else 1)'; then
+              arguments="--changed $BEFORE"
+            else
+              echo "No run of this workflow passed for ${BEFORE:-the commit before}: everything is checked."
+            fi
+          fi
+          echo "arguments=$arguments" >> "$GITHUB_OUTPUT"
+          echo "bin/check $arguments"
       # As a regular user: root writes where permissions forbid it, which the test of an export into a
       # directory it cannot write would pass over, and bin/check fails rather than skip it.
       - name: bin/check
+        shell: bash
         run: |
           useradd -m builder
           mkdir -p /home/builder/.cargo target
           chown -R builder:builder . /home/builder
-          runuser -u builder -- env HOME=/home/builder bin/check
+          set -o pipefail
+          runuser -u builder -- env HOME=/home/builder bin/check ${{ steps.scope.outputs.arguments }} 2>&1 | tee /tmp/check.log
+      # A group that was skipped has not passed: the summary says what ran and what did not.
+      - name: Say what was checked
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '### bin/check ${{ steps.scope.outputs.arguments }}'
+            echo '```'
+            if grep -q '^==> what this change affects' /tmp/check.log 2>/dev/null; then
+              sed -n '/^==> what this change affects/,/^selected: /p' /tmp/check.log
+            else
+              echo 'everything: a full run'
+            fi
+            tail -n 1 /tmp/check.log 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

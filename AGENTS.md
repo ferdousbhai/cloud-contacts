@@ -73,7 +73,8 @@ them deliberately. omui's Strata and Lucide notices ship in `THIRD_PARTY_NOTICES
 ## Commands
 
 ```sh
-bin/check            # shared support, rustfmt, clippy -D warnings, tests, app QA, installer tests; .githooks/pre-push runs it
+bin/check            # shared support, rustfmt, clippy -D warnings, tests, app QA, installer tests
+bin/check --changed  # only what the change can affect; .githooks/pre-push runs it so, against what the remote has
 bin/check --deep     # also the random-exploration suites
 NO_APP=1 bin/check   # on a machine without GTK 4: the command line and the library alone (without it, no GTK 4 fails)
 git config core.hooksPath .githooks   # once per clone (NO_CHECK=1 skips the hook)
@@ -89,11 +90,24 @@ desktop: `dev/preview.sh <out-dir> [theme-dir ...]` takes pictures of it on thos
 Hyprland with a private HOME, XDG directories and D-Bus (its header lists the scenes).
 `dev/qa.sh <cloud-contacts-app> dev/qa/*.jsonl` (a script line `@sibling <app>/gws/<account> <address>` stages another Cloud app's Google sign-in) drives the window, built with feature `qa`, through
 the scripts' flows on the same fakes with omui's scripted QA (its protocol is in omui's README), on a
-private broadway display with no session bus; bin/check runs it. `.github/workflows/check.yml` runs bin/check on
-every push, in an Arch container as a regular user. README.md's picture is `dev/qa/screenshot.jsonl`'s shot (its
+private broadway display with no session bus; bin/check runs it. `.github/workflows/check.yml` runs bin/check, in
+an Arch container as a regular user. README.md's picture is `dev/qa/screenshot.jsonl`'s shot (its
 header has the command), and its Keyboard table lists every shortcut, as the window's overlay (F1, Ctrl+?) does,
 which `tests/cli.rs` holds both to. `dev/qa/language.jsonl` switches the language live with a stand-in Danish
 (`dev/qa/da.json`, which omui's QA `language` command loads).
+
+`bin/check --changed [BASE]` runs only the groups of checks (`rust`: clippy and the tests; `qa`: the window QA) that
+the files differing between BASE and the working tree can affect, and says first which and why (`--list`: says it
+and runs nothing; BASE defaults to where HEAD left origin's main). The rules are the table in
+`bin/check-changed.rules`, one line a path pattern, with the links folders do not show (README.md's Keyboard table,
+the PKGBUILD and `packaging/cloud-contacts-app` are read by `tests/cli.rs`; SKILL.md is compiled in): a new such link
+is a new line there and an example in `bin/check-changed.cases`. A path no rule covers, a base this clone lacks, and
+anything the build or the check is made of (Cargo.toml, Cargo.lock, bin/check, the workflows) run everything, as
+`CHECK_ALL=1` does; `bin/test-check-changed`, which bin/check always runs, holds it to that. `bin/check-changed` and
+`bin/test-check-changed` are the same file in each Cloud app. The hook checks a push so, and CI a push to main,
+against the commit main was at when that commit's own run passed. Everything still runs for a tag, a pull request,
+by hand (Actions, "Run workflow") and on main every night; a group that was skipped is named in the last line and in
+the run's summary, and has not passed.
 
 ## Conventions
 
@@ -109,4 +123,5 @@ which `tests/cli.rs` holds both to. `dev/qa/language.jsonl` switches the languag
   `CLOUD_CONTACTS_GOOGLE_CLIENT_ID` / `_SECRET` at run time, both set, use another.
 - Release: bump `version` in the root `Cargo.toml` and `pkgver` in the PKGBUILD together, tag
   `vX.Y.Z`, push the tag (CI builds both architectures), draft the GitHub release, then
-  `bin/release X.Y.Z` (signs with the maintainer key, never CI). Do not release unless asked.
+  `bin/release X.Y.Z` (signs with the maintainer key, never CI; it waits for the tag's own Check run, which is
+  always the full check, and refuses without it). Do not release unless asked.
