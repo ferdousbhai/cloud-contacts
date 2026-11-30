@@ -57,4 +57,8 @@ package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" NOTICE THIRD_PARTY_NOTICES.md
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+
+  # Built once, installed on rings with older libraries: every binary links only libraries named the same on all of
+  # them, and needs no newer glibc than the oldest has.
+  find "$pkgdir" -type f -exec bash packaging/check-links.sh {} +
 }

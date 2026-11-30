@@ -54,6 +54,9 @@ One crate, `crates/cloud-contacts`:
 - One name, `cloud-contacts`: the command, the package, `data/cloud-contacts.{desktop,svg}` and the window's
   Wayland app id (Hyprland's class, which `omui::application` gives every window from `NAME` in `src/bin/app/main.rs`). The D-Bus name stays
   `com.ferdousbhai.cloudcontacts` (`APP_ID`): GLib takes no name without a dot. `tests/cli.rs` holds them to it.
+- `packaging/check-links.sh` lists the shared libraries a binary may link and the newest glibc it may need, so that
+  a package built on the newest ring loads on the older ones: the PKGBUILD's `package()` runs it over all it ships,
+  `bin/check` over its own builds.
 - `src/i18n/en.json` — every string the window shows, in Omarchy's language through omui (`tr`, `trn!`,
   `i18n::bind_*`; `Window::retranslate` writes again what the window wrote from its state); the app binary's
   `the_catalogs_match_the_sources` test keeps it in step. The library and the CLI stay English: what the window
