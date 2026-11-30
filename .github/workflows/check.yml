@@ -38,7 +38,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: cache
         with:
           path: |
             /home/builder/.cargo/registry
@@ -90,6 +91,7 @@ jobs:
           runuser -u builder -- env HOME=/home/builder bin/check ${{ steps.scope.outputs.arguments }} 2>&1 | tee /tmp/check.log
       # A group that was skipped has not passed: the summary says what ran and what did not.
       - name: Say what was checked
+        id: said
         if: always()
         shell: bash
         run: |
@@ -104,3 +106,14 @@ jobs:
             tail -n 1 /tmp/check.log 2>/dev/null || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          [[ $(tail -n 1 /tmp/check.log 2>/dev/null) != 'All checks passed.' ]] || echo "everything=true" >> "$GITHUB_OUTPUT"
+      # Saved by a run that built everything alone: one that skipped the crates would save a cache without them, for
+      # every later run to find and build them anew. And not for a tag, whose cache no other run may read.
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true' && steps.said.outputs.everything == 'true' && github.ref_type != 'tag'
+        with:
+          path: |
+            /home/builder/.cargo/registry
+            /home/builder/.cargo/git
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
