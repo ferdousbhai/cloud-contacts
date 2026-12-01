@@ -148,6 +148,11 @@ echo "Manifest"
 # may hold none.
 jq -e '.id == "ferdousbhai.cloud-contacts" and .entryPoints.panel == "plugin/Panel.qml" and .entryPoints.barWidget == "plugin/Widget.qml"' \
   manifest.json >/dev/null || { echo "FAIL manifest.json names another plugin or other entry points"; exit 1; }
+# The plugin marketplace takes an id of at most 128 characters, a name, author and license of at most 120, a version of
+# at most 64 and a description of at most 500.
+jq -e '(.id | length) <= 128 and (.name | length) <= 120 and (.author | length) <= 120 and (.license | length) <= 120
+  and (.version | length) <= 64 and (.description | length) <= 500' \
+  manifest.json >/dev/null || { echo "FAIL manifest.json: a field is longer than the plugin marketplace takes"; exit 1; }
 as_cloned=$work/as-cloned
 mkdir "$as_cloned"
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
