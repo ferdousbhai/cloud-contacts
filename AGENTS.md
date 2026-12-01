@@ -121,7 +121,10 @@ the run's summary, and has not passed.
 - Google's OAuth client is Cloud Calendar's Desktop-app client, in `google.rs` (its secret is
   public by Google's rules for installed apps; the People API is on in its project).
   `CLOUD_CONTACTS_GOOGLE_CLIENT_ID` / `_SECRET` at run time, both set, use another.
-- Release: bump `version` in the root `Cargo.toml` and `pkgver` in the PKGBUILD together, tag
+- Release: bump `version` in the root `Cargo.toml` and `pkgver` in the PKGBUILD together (and, if
+  `packaging/repo/install.sh` changed since the last release, point the install command in README.md and
+  `skills/cloud-contacts/SKILL.md` at this version and the file's new SHA-256: `packaging/repo/test.sh` says which
+  pages, and `bin/release` refuses a release whose pages name an install.sh that is not its own), tag
   `vX.Y.Z`, push the tag (CI builds both architectures), draft the GitHub release, then
   `bin/release X.Y.Z` (signs with the maintainer key, never CI; it waits for the tag's own Check run, which is
   always the full check, and refuses without it). Do not release unless asked.

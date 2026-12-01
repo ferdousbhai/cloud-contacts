@@ -13,10 +13,12 @@ or icloud.com. [Product docs](https://github.com/ferdousbhai/cloud-contacts).
 
 ## Install and accounts
 
-If `command -v cloud-contacts` finds nothing, install it (asks for sudo):
+If `command -v cloud-contacts` finds nothing, install it (asks for sudo; the
+second line runs the installer only if its SHA-256 is the one written here):
 
 ```bash
-curl -fsSL https://ferdousbhai.com/cloud-contacts/install.sh | sudo bash
+curl -fsSLO https://github.com/ferdousbhai/cloud-contacts/releases/download/v0.5.3/install.sh
+echo "e9ee0af84afe7edc85dc25941c86f59f3f0a22202d9eecca0e71f48ff2d4ceda  install.sh" | sha256sum -c && sudo bash install.sh
 ```
 
 ```bash

@@ -15,10 +15,12 @@ your contacts between iCloud and Google ([below](#mirroring-icloud-and-google)).
 On Omarchy or Arch Linux (x86_64 or aarch64):
 
 ```sh
-curl -fsSL https://ferdousbhai.com/cloud-contacts/install.sh | sudo bash
+curl -fsSLO https://github.com/ferdousbhai/cloud-contacts/releases/download/v0.5.3/install.sh
+echo "e9ee0af84afe7edc85dc25941c86f59f3f0a22202d9eecca0e71f48ff2d4ceda  install.sh" | sha256sum -c && sudo bash install.sh
 ```
 
-It trusts the package-signing key, adds the `[cloud-contacts]` pacman repository and installs the
+The second line runs the installer only if it is the file this page was written for (its SHA-256),
+so nothing unchecked runs as root. It trusts the package-signing key, adds the `[cloud-contacts]` pacman repository and installs the
 package; updates then arrive with `omarchy update`. The package replaces `icloud-contacts`, iCloud
 for Omarchy's Contacts app: your iCloud contacts appear here on the first run, through the same
 iCloud sign-in.

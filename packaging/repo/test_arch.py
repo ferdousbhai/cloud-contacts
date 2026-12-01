@@ -151,7 +151,23 @@ class ReleaseTests(unittest.TestCase):
             (root / 'bin/release').write_text((ROOT / 'bin/release').read_text())
             (root / 'Cargo.toml').write_text('version = "0.4.2"\n')
             (root / 'packaging/repo/install.sh').write_text('installer fixture\n')
-            for args in (['init', '-q'], ['add', '.'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'fixture'], ['tag', 'v0.4.2']):
+            # The README's and the agent skill's install command names the release whose install.sh it checks.
+            (root / 'skills/cloud-contacts').mkdir(parents=True)
+            pins = {'README.md': '0.4.2', 'skills/cloud-contacts/SKILL.md': '0.4.2'}
+            if failure == 'readme-pin': pins['README.md'] = '0.4.1'
+            if failure == 'skill-pin': pins['skills/cloud-contacts/SKILL.md'] = '0.4.1'
+            if failure == 'no-pin': pins = dict.fromkeys(pins)
+            if failure == 'earlier-pin':
+                # An earlier release that published this same install.sh may stay the one named.
+                pins = dict.fromkeys(pins, '0.4.1')
+            else:
+                (root / 'packaging/repo/install.sh').write_text('an earlier installer\n')
+            for args in (['init', '-q'], ['add', '.'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'earlier'], ['tag', 'v0.4.1']):
+                subprocess.run(['git', *args], cwd=root, check=True)
+            (root / 'packaging/repo/install.sh').write_text('installer fixture\n')
+            for page, pin in pins.items():
+                (root / page).write_text(f'curl -fsSLO https://github.com/ferdousbhai/cloud-contacts/releases/download/v{pin}/install.sh\n' if pin else 'no install command\n')
+            for args in (['add', '.'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'fixture'], ['tag', 'v0.4.2']):
                 subprocess.run(['git', *args], cwd=root, check=True)
             commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
             binary = root / 'mocks'
@@ -209,8 +225,13 @@ done
 ''')
             env = dict(os.environ, PATH=f'{binary}:{os.environ["PATH"]}', CALL_LOG=str(log), COMMIT=commit, FAILURE=failure)
             result = subprocess.run(['bash', 'bin/release', '0.4.2'], cwd=root, env=env, capture_output=True, text=True)
+            if failure in ('readme-pin', 'skill-pin', 'no-pin'):
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('whose install.sh is not this release', result.stderr)
+                self.assertFalse(log.exists())
+                return
             calls = log.read_text()
-            if failure:
+            if failure and failure != 'earlier-pin':
                 self.assertNotEqual(result.returncode, 0)
                 self.assertNotIn('gh release upload', calls)
                 if failure in ('source', 'architecture', 'ci', 'unchecked', 'check', 'branch'):
@@ -237,6 +258,11 @@ done
     def test_full_check_failure(self): self.run_release('check')
     def test_a_branch_check_is_not_the_tags(self): self.run_release('branch')
     def test_signing_failure(self): self.run_release('signing')
+    # The install command names a release whose install.sh is this release's own.
+    def test_a_readme_installing_another_release_s_installer_is_refused(self): self.run_release('readme-pin')
+    def test_a_skill_installing_another_release_s_installer_is_refused(self): self.run_release('skill-pin')
+    def test_no_checked_install_command_is_refused(self): self.run_release('no-pin')
+    def test_an_earlier_release_with_the_same_installer_may_stay_named(self): self.run_release('earlier-pin')
 
 
 if __name__ == '__main__':
