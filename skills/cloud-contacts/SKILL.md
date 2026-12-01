@@ -17,8 +17,8 @@ If `command -v cloud-contacts` finds nothing, install it (asks for sudo; the
 second line runs the installer only if its SHA-256 is the one written here):
 
 ```bash
-curl -fsSLO https://github.com/ferdousbhai/cloud-contacts/releases/download/v0.5.3/install.sh
-echo "e9ee0af84afe7edc85dc25941c86f59f3f0a22202d9eecca0e71f48ff2d4ceda  install.sh" | sha256sum -c && sudo bash install.sh
+curl -fsSLO https://github.com/ferdousbhai/cloud-contacts/releases/download/v0.5.4/install.sh
+echo "81a071c5416ffa4a769e8a76045cbb3e9ec2d556c6a887384405542b1461ebdc  install.sh" | sha256sum -c && sudo bash install.sh
 ```
 
 ```bash

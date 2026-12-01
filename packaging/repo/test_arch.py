@@ -15,7 +15,7 @@ def executable(path, content):
 
 
 class InstallerTests(unittest.TestCase):
-    def run_installer(self, arch, old_installed=False):
+    def run_installer(self, arch, old_installed=False, skill_refused=False, omarchy=True):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             binary = root / 'bin'
@@ -37,6 +37,11 @@ class InstallerTests(unittest.TestCase):
             executable(binary / 'getent', f"echo 'root:x:0:0::{home}:/bin/bash'\n")
             for command in ('pacman-key', 'omarchy-pkg-add'):
                 executable(binary / command, 'echo "$0 $*" >> "$CALL_LOG"\n')
+            if not omarchy:
+                # Another Arch: bash runs no omarchy-pkg-add, wherever this machine keeps one.
+                (binary / 'omarchy-pkg-add').unlink()
+            # The app itself, asked for its skill; it may refuse (a skill it did not install).
+            executable(binary / 'cloud-contacts', 'echo "$(basename "$0") $* HOME=$HOME" >> "$CALL_LOG"\n' + ('exit 1\n' if skill_refused else ''))
             # -Q answers for icloud-contacts only when it is installed
             executable(binary / 'pacman', 'echo "$0 $*" >> "$CALL_LOG"\n'
                        'if [[ $1 == -Qq ]]; then [[ -n ${OLD_INSTALLED:-} ]]; fi\n')
@@ -44,6 +49,10 @@ class InstallerTests(unittest.TestCase):
             # Existing include must use the same fixture path as the transformed installer.
             (etc / 'pacman.conf').write_text(f'Include = {etc}/pacman.d/cloud-contacts.conf\n[other]\n')
             script = root / 'install.sh'
+            if not omarchy:
+                line = 'if command -v omarchy-pkg-add >/dev/null; then\n'
+                self.assertEqual(source.count(line), 1)
+                source = source.replace(line, 'if false; then\n')
             script.write_text(source)
             log = root / 'calls'
             env = dict(os.environ, PATH=f'{binary}:{os.environ["PATH"]}', CALL_LOG=str(log), USER='root', SUDO_USER='root')
@@ -69,6 +78,24 @@ class InstallerTests(unittest.TestCase):
             else:
                 self.assertEqual(removals, [], calls)
             self.assertTrue((hook / repo).exists())
+            text = log.read_text()
+            if omarchy:
+                # A package that was already installed is brought up to date, after a missing one is added.
+                self.assertIn('omarchy-pkg-add cloud-contacts\n', text)
+                self.assertIn('pacman -S --needed --noconfirm cloud-contacts\n', text)
+                self.assertLess(text.index('omarchy-pkg-add cloud-contacts'), text.index('pacman -S --needed'))
+                self.assertNotIn('-Syu', text)
+            else:
+                self.assertIn('pacman -Syu --needed --noconfirm cloud-contacts\n', text)
+                self.assertNotIn('pacman -S --needed', text)
+            # The agent skill is installed for the desktop user, in their home, once the package is there.
+            self.assertEqual(text.count(f'cloud-contacts skill install HOME={home}\n'), 1)
+            self.assertLess(text.index('--needed --noconfirm cloud-contacts'), text.index('cloud-contacts skill install'))
+            self.assertEqual('Coding agents have the cloud-contacts skill (take it out with: cloud-contacts skill remove)\n' in result.stdout,
+                             not skill_refused)
+            self.assertEqual('The agent skill was not installed. To see why: cloud-contacts skill install\n' in result.stdout,
+                             skill_refused)
+            self.assertIn('omarchy update', result.stdout)
             if arch == 'aarch64':
                 self.assertFalse((hook / 'cloud-contacts').exists())
                 self.assertFalse((etc / 'pacman.d/cloud-contacts.conf').exists())
@@ -78,6 +105,16 @@ class InstallerTests(unittest.TestCase):
     def test_arm_migration(self): self.run_installer('aarch64')
     def test_unsupported(self): self.run_installer('riscv64')
     def test_takes_over_icloud_contacts(self): self.run_installer('aarch64', old_installed=True)
+    def test_another_arch_upgrades_in_the_one_transaction(self): self.run_installer('x86_64', omarchy=False)
+
+    def test_a_skill_the_app_will_not_replace_is_said_and_stops_nothing(self):
+        self.run_installer('x86_64', skill_refused=True)
+        self.run_installer('aarch64', skill_refused=True, old_installed=True)
+
+    def test_nothing_in_the_installer_pipes_a_download_into_a_shell(self):
+        source = (ROOT / 'packaging/repo/install.sh').read_text()
+        self.assertNotRegex(source, r'\|\s*(sudo\s+)?(ba|z)?sh(\s|$)')
+        self.assertIn('#   sudo bash install.sh\n', source)
 
 
 class VerificationTests(unittest.TestCase):
