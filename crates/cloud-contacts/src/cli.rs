@@ -121,11 +121,20 @@ struct Fields {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Open the Contacts window (the same as no command at all).
+    /// Open the Contacts window (the same as no command at all), at one contact when given its ID.
+    ///
+    /// The ID is a contact's whole ID, `<account>:<id>`, as `list --ids-only`
+    /// and every command's JSON give it; a name or a number is not taken. A
+    /// window that is already open comes forward and shows the contact. An ID
+    /// no linked account has opens the window as it was.
     ///
     /// The command-line binary runs the window's binary in its place before
-    /// these arguments are read; only options given with it end up here.
-    Open,
+    /// these arguments are read; only what it refuses ends up here.
+    Open {
+        /// The contact to show: its ID, such as icloud:1F2E3D4C-0000-4000-8000-000000000000.
+        #[arg(value_name = "CONTACT_ID")]
+        contact: Option<String>,
+    },
     /// The linked accounts and whether each is signed in (no network).
     ///
     /// JSON: {accounts: [{name, provider, label, signed_in, detail}]}
@@ -477,8 +486,15 @@ pub fn run() -> u8 {
         if let Command::Skill { action: Some(action) } = args.command {
             return skill(action);
         }
-        if let Command::Open = args.command {
-            return Err(usage("`open` takes no options").hint("run `cloud-contacts open` alone"));
+        if let Command::Open { contact } = &args.command {
+            return Err(match contact {
+                Some(id) if !crate::book::valid_id(id) => {
+                    usage(format!("`open` takes a contact's ID, and {id:?} is not one"))
+                        .hint("IDs are <account>:<id>, as `cloud-contacts list --ids-only` prints them")
+                }
+                _ => usage("`open` takes no options")
+                    .hint("run `cloud-contacts open` alone, or with one contact's ID and nothing else"),
+            });
         }
         let root = args.data_dir.or_else(Store::default_root).ok_or_else(no_data_dir)?;
         let (config, note) = config::first_run(config::icloud_signed_in)?;
@@ -644,7 +660,7 @@ impl Cli {
                 contacts, keep, yes, ..
             } => self.merge(&contacts, keep.as_deref(), yes),
             Command::Account { action } => self.account(action),
-            Command::Skill { .. } | Command::Open => unreachable!("handled before the accounts open"),
+            Command::Skill { .. } | Command::Open { .. } => unreachable!("handled before the accounts open"),
         }
     }
 

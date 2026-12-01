@@ -9,7 +9,8 @@ import "Contacts.js" as Contacts
 // word). And for what is typed, `cloud-contacts --cached list --json -- WORDS`: the contacts the app last fetched,
 // read from its files on this computer, so a search sends nothing anywhere. Typing waits a moment before it asks,
 // one command runs at a time, and a newer question waits for the running one to end and replaces any older one
-// still waiting. Nothing runs while the panel is closed.
+// still waiting. Nothing runs while the panel is closed. Opening the app's window is the one other thing it starts
+// (`openApp`).
 Item {
   id: backend
   visible: false
@@ -168,9 +169,15 @@ Item {
   }
 
   // The app's window, started as the app launcher starts one where it can; a window already open comes forward.
-  function openApp() {
+  // Given a contact's ID (anything not written as one is dropped here, again), the window opens at that contact:
+  // `cloud-contacts open ID`, where the installed app takes one, which its `open --help` says by naming CONTACT_ID.
+  // An older package is started with `open` alone, as before. The ID is the script's own argument after the
+  // command, never part of the script.
+  function openApp(contactId) {
     Quickshell.execDetached(["/bin/sh", "-c",
-      'command -v uwsm-app >/dev/null 2>&1 && exec uwsm-app -- "$0" open; exec "$0" open', backend.command])
+      'if [ -n "$1" ] && "$0" open --help 2>/dev/null | grep -q CONTACT_ID; then set -- open "$1"; else set -- open; fi; '
+      + 'command -v uwsm-app >/dev/null 2>&1 && exec uwsm-app -- "$0" "$@"; exec "$0" "$@"',
+      backend.command, Contacts.contactId(contactId)])
   }
 
   Process {

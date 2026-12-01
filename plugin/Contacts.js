@@ -3,7 +3,8 @@
 // What the panel keeps of `cloud-contacts` output. Every word of it is someone else's: a contact's name is whatever
 // a person (or a spammer's invitation) put in an address book. So nothing is used as it arrives: each text is cut to
 // one bounded line, each list to a bounded length, and anything that is not the shape expected is dropped. None of
-// it is ever part of a command, and every Text that shows it is plain text.
+// it is ever part of a command, and every Text that shows it is plain text. The one thing handed back to the app is
+// a contact's ID, as an argument of its own and only when it is written exactly as the app writes one.
 
 // The rows the panel shows of a search; the command line has no limit of its own, so the rest is counted, not kept.
 var MAX_ROWS = 8
@@ -14,6 +15,9 @@ var MAX_LABEL = 24
 var MAX_VALUE = 120
 var MAX_QUERY = 100
 var MAX_DETAIL = 200
+// A contact's ID as the app writes one, and the only shape handed back to it (`cloud-contacts open ID`): an account's
+// name, a colon, and the account's own id in letters, digits and -._/:@+=~, as `valid_id` in the app's book.rs has it.
+var CONTACT_ID = /^[a-z][a-z0-9-]{0,31}:[A-Za-z0-9._\/:@+=~-]{1,200}$/
 // More output than any address book makes: past it the answer is refused unread.
 var MAX_OUTPUT = 16 * 1024 * 1024
 
@@ -35,6 +39,11 @@ function query(text) {
   return line(String(text || ""), MAX_QUERY + 1).slice(0, MAX_QUERY).trim()
 }
 
+// The ID, or nothing: one of any other shape is not cut or cleaned into one.
+function contactId(value) {
+  return typeof value === "string" && CONTACT_ID.test(value) ? value : ""
+}
+
 function values(list, kind) {
   var out = []
   if (!Array.isArray(list)) return out
@@ -53,7 +62,7 @@ function contact(entry) {
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null
   var phones = values(entry.phones, "phone")
   var emails = values(entry.emails, "email")
-  return { name: line(entry.name, MAX_NAME), values: phones.concat(emails) }
+  return { id: contactId(entry.id), name: line(entry.name, MAX_NAME), values: phones.concat(emails) }
 }
 
 // The JSON envelope a command wrote, or null: `{ok: true, data: ...}`.

@@ -97,6 +97,21 @@ pub fn split_id(id: &str) -> Option<(&str, &str)> {
     id.split_once(':').filter(|(a, rest)| !a.is_empty() && !rest.is_empty())
 }
 
+/// Whether `id` is written as a contact's ID is: an account's name ([`crate::config::valid_name`]), a colon, and the
+/// account's own id as iCloud and Google write theirs (a UUID, `people/c123`): up to 200 ASCII letters, digits and
+/// `-._/:@+=~`. `cloud-contacts open ID` takes nothing else to the window: no blank, no control character, nothing
+/// a shell or a unit file reads as more than text, and nothing that begins as an option does. The shell panel
+/// holds an ID to the same (`contactId` in plugin/Contacts.js).
+pub fn valid_id(id: &str) -> bool {
+    split_id(id).is_some_and(|(account, own)| {
+        crate::config::valid_name(account)
+            && own.len() <= 200
+            && own
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-._/:@+=~".contains(&b))
+    })
+}
+
 impl Book {
     /// Opens the accounts of `config`; each keeps its cache in `root/<name>`.
     pub fn open(config: &Config, root: PathBuf, transport: Arc<SessionTransport>) -> Result<Book> {
@@ -235,4 +250,43 @@ fn open_account(name: &str, cfg: &AccountConfig, dir: PathBuf, t: Arc<SessionTra
         provider,
         provider_impl,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_id;
+
+    #[test]
+    fn an_id_is_an_account_a_colon_and_visible_ascii() {
+        for id in ["icloud:ANN-LEE", "google:people/c7", "work-2:a", "a:b:c"] {
+            assert!(valid_id(id), "{id:?}");
+        }
+        let long = format!("icloud:{}", "A".repeat(201));
+        for id in [
+            "",
+            "icloud",
+            "icloud:",
+            ":ANN-LEE",
+            "ICloud:ANN-LEE",
+            "2nd:ANN-LEE",
+            "-x:ANN-LEE",
+            "--help",
+            "icloud:ANN LEE",
+            "icloud:ANN\tLEE",
+            "icloud:ANN\nLEE",
+            "icloud:\u{1b}[0m",
+            "icloud:$(id)",
+            "icloud:a;b",
+            "icloud:a'b",
+            "icloud:a\"b",
+            "icloud:a%b",
+            "icloud:a\\b",
+            "icloud:ANN\u{e9}",
+            " icloud:ANN-LEE",
+            &long,
+        ] {
+            assert!(!valid_id(id), "{id:?}");
+        }
+        assert!(valid_id(&long[..207]));
+    }
 }

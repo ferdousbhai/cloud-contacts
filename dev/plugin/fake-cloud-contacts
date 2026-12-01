@@ -6,12 +6,29 @@
 #
 # CONTACTS_FAKE_MODE: ok (default), unlinked (no account), signed-out (an account that needs signing in), failing
 # (every command fails as the real one does: exit 1, the error object on stderr), hostile (an address book of names
-# and values made to break a panel). The words "slow" take half a second to answer, "many" match 23 contacts.
+# and values made to break a panel, with IDs that are not IDs), old-app (a package from before `open CONTACT_ID`:
+# its `open --help` names no CONTACT_ID, and `open` with one fails as a usage error). The words "slow" take half a
+# second to answer, "many" match 23 contacts.
 set -u
 mode=${CONTACTS_FAKE_MODE:-ok}
 log=${CONTACTS_FAKE_LOG:-/dev/null}
 
 jq -cn '$ARGS.positional' --args -- "$@" >>"$log"
+
+# The window: the checks only need to see how it was asked for. `open --help` is what the panel reads to know
+# whether this package opens at a contact.
+if [[ ${1:-} == open ]]; then
+  usage='Usage: cloud-contacts open [OPTIONS] [CONTACT_ID]'
+  [[ $mode != old-app ]] || usage='Usage: cloud-contacts open [OPTIONS]'
+  if [[ $# == 2 && $2 == --help ]]; then
+    echo "$usage"
+    exit 0
+  fi
+  [[ $# == 1 || ($# == 2 && $mode != old-app) ]] && exit 0
+  jq -cn '{ok: false, error: {code: "usage", message: "unexpected argument"}}' >&2
+  exit 1
+fi
+
 if [[ $log != /dev/null ]]; then
   if mkdir "$log.running" 2>/dev/null; then
     trap 'rmdir "$log.running" 2>/dev/null' EXIT
@@ -24,9 +41,6 @@ fail() {
   jq -cn --arg code "$1" --arg message "$2" '{ok: false, error: {code: $code, message: $message}}' >&2
   exit 1
 }
-
-# The window: the checks only need to see that it was asked for.
-[[ ${1:-} == open ]] && exit 0
 
 [[ $mode != failing ]] || fail network 'the address book <b>did not</b> answer'
 
@@ -43,13 +57,13 @@ if [[ $mode == hostile ]]; then
   # commands and like options; lists far too long, and entries that are no contact at all.
   read -r -d '' hostile <<'JQ' || true
 [
-  {"id":"icloud:EVE","name":"<img src=\"https://example.invalid/t.png\"><b>Eve</b> &amp; co",
+  {"id":"icloud:$(touch pwned)","name":"<img src=\"https://example.invalid/t.png\"><b>Eve</b> &amp; co",
    "phones":[{"label":"$(touch pwned)","value":"$(touch pwned); `touch pwned` \u0027; touch pwned #"},
              {"label":"mobile","value":("9" * 400)},
              {"label":"-o","value":"--paste-once"}],
    "emails":[range(0; 500) | {"label":"work","value":"eve\(.)@example.invalid"}]},
-  {"id":"icloud:TWO","name":"Eve\nSecond\u202eenil","phones":"not a list","emails":[null, 7, {"value":{"nested":true}}]},
-  {"id":"icloud:LONG","name":("Eve " + ("x" * 5000)),"phones":[],"emails":[]},
+  {"id":"--help","name":"Eve\nSecond\u202eenil","phones":"not a list","emails":[null, 7, {"value":{"nested":true}}]},
+  {"id":("icloud:" + ("x" * 5000)),"name":("Eve " + ("x" * 5000)),"phones":[],"emails":[]},
   "eve, not an object", null, 42, ["eve"]
 ] + [range(0; 400) | {"id":"icloud:E\(.)","name":"Eve Number \(.)","phones":[],"emails":[]}]
 JQ

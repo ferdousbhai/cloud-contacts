@@ -1,0 +1,17 @@
+# `cloud-contacts open icloud:BOB-BERG`: the window opens at Bob Berg, not at the first contact. His row is chosen and
+# has the keyboard, which brings it into view, and his card is shown.
+@open icloud:BOB-BERG
+{"do":"wait","role":"list-item","name":"Bob Berg, iCloud","visible":true}
+{"do":"wait","role":"label","name":"+47 555 01 234","visible":true}
+{"do":"wait","focus":{"role":"list-item","name":"Bob Berg, iCloud"}}
+{"do":"wait","role":"label","name":"+1 555 010 0000","visible":false}
+{"do":"wait","role":"button","name":"Edit (Ctrl+E)","sensitive":true}
+{"do":"shot","path":"open-contact.png"}
+
+# The window is the usual one from there: Ctrl+F gives the search the keyboard, and it finds someone else.
+{"do":"key","keys":"<Control>f"}
+{"do":"wait","focus":{"role":"search-box","name":"Search (Ctrl+F)"}}
+{"do":"type","text":"0199"}
+{"do":"wait","role":"list-item","name":"Bob Berg, iCloud","visible":false}
+{"do":"wait","role":"label","name":"+1 555 010 0199","visible":true}
+{"do":"quit"}

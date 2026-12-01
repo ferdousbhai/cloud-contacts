@@ -1,0 +1,8 @@
+# `cloud-contacts open` with an ID no linked account has: the window as it always opens, at the first contact, the
+# search with the keyboard.
+@open icloud:NO-SUCH-CONTACT
+{"do":"wait","role":"list-item","name":"Bob Berg, iCloud","visible":true}
+{"do":"wait","role":"label","name":"+1 555 010 0000","visible":true}
+{"do":"wait","focus":{"role":"search-box","name":"Search (Ctrl+F)"}}
+{"do":"wait","role":"label","name":"+47 555 01 234","visible":false}
+{"do":"quit"}

@@ -49,8 +49,8 @@ One crate, `crates/cloud-contacts`:
   keep-apart memory (`<data>/apart.json`), and the merge order (`apply`: backup to
   `<data>/merged-backup/<date>.vcf`, then the kept card, then the deletions; read its header).
 - `src/cli.rs` — the command line; `src/main.rs` its GTK-free binary, which runs the window for
-  `cloud-contacts open` (or no command); `src/bin/app/` the window (`cloud-contacts-app`, feature `ui`,
-  installed off `PATH` in `/usr/lib/cloud-contacts/`; `packaging/cloud-contacts-app` is the old command's launcher on `PATH`). `src/agent_skill.rs` is a shared copy (SHARED_SUPPORT.md).
+  `cloud-contacts open` (or no command) and for `cloud-contacts open CONTACT_ID`, an ID written as `book::valid_id` has it, which it hands on as `open ID`; `src/bin/app/` the window (`cloud-contacts-app`, feature `ui`,
+  installed off `PATH` in `/usr/lib/cloud-contacts/`; `open ID` there activates the application's `show-contact` action, which reaches the instance already running, and `Window::show_contact` chooses the contact; `packaging/cloud-contacts-app` is the old command's launcher on `PATH`). `src/agent_skill.rs` is a shared copy (SHARED_SUPPORT.md).
 - One name, `cloud-contacts`: the command, the package, `data/cloud-contacts.{desktop,svg}` and the window's
   Wayland app id (Hyprland's class, which `omui::application` gives every window from `NAME` in `src/bin/app/main.rs`). The D-Bus name stays
   `com.ferdousbhai.cloudcontacts` (`APP_ID`): GLib takes no name without a dot. `tests/cli.rs` holds them to it.
@@ -73,7 +73,10 @@ One crate, `crates/cloud-contacts`:
   (the caches, no network: `tests/cli.rs` holds both to that and to the fields the panel reads), one at a time,
   after a pause in the typing, the words always one argument. Everything it shows is an address book's text:
   every `Text` is `Text.PlainText`, lengths and lists are cut in `Contacts.js`, and no value reaches a command
-  line (a copy is `wl-copy`'s standard input). `dev/plugin.sh` validates, lints and drives it offscreen through
+  line (a copy is `wl-copy`'s standard input) but one: Ctrl+O runs `cloud-contacts open ID` with the chosen
+  contact's ID as one argument, only an ID written as `Contacts.contactId` has it (the same shape as
+  `book::valid_id`), and only when `cloud-contacts open --help` names `CONTACT_ID` (`tests/cli.rs` holds the app to
+  that; a package before 0.5.4 does not, and gets `open` alone). `dev/plugin.sh` validates, lints and drives it offscreen through
   the scenes in `dev/plugin/shell.qml` on stand-in commands (`dev/plugin/fake-*`); `--look DIR` takes pictures
   (`preview.png` at the root, which README.md shows and the plugin marketplace lists, is `--look DIR --scale 2`'s
   `list.png`: made-up people only). Omarchy installs no plugin from a repository holding a symbolic link, so this
@@ -105,7 +108,7 @@ temporary HOME and XDG directories (set `XDG_CONFIG_HOME` too: `icloud_app::test
 does not), the fake iCloud server and the fake gws. Never launch the window on the owner's
 desktop: `dev/preview.sh <out-dir> [theme-dir ...]` takes pictures of it on those fakes in a nested
 Hyprland with a private HOME, XDG directories and D-Bus (its header lists the scenes).
-`dev/qa.sh <cloud-contacts-app> dev/qa/*.jsonl` (a script line `@sibling <app>/gws/<account> <address>` stages another Cloud app's Google sign-in) drives the window, built with feature `qa`, through
+`dev/qa.sh <cloud-contacts-app> dev/qa/*.jsonl` (a script line `@sibling <app>/gws/<account> <address>` stages another Cloud app's Google sign-in, and `@open <contact id>` starts the window as `cloud-contacts open <contact id>` does) drives the window, built with feature `qa`, through
 the scripts' flows on the same fakes with omui's scripted QA (its protocol is in omui's README), on a
 private broadway display with no session bus; bin/check runs it. `.github/workflows/check.yml` runs bin/check, in
 an Arch container as a regular user. README.md's picture is `dev/qa/screenshot.jsonl`'s shot (its

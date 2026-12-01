@@ -110,8 +110,13 @@ BorderSurface {
     card.closeRequested()
   }
 
+  // Ctrl+O: the app's window, at the contact looked at, or at the row with the cursor once the rows answer what is
+  // typed (as Enter waits for); with neither, the window as it is.
   function openApp() {
-    card.backend.openApp()
+    var shown = null
+    if (card.view === "detail") shown = card.person
+    else if (card.backend.link === "ready" && card.backend.answered === card.backend.wanted) shown = card.rows[card.selected]
+    card.backend.openApp(shown ? shown.id : "")
     card.close()
   }
 

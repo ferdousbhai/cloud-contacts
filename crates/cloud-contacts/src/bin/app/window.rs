@@ -57,6 +57,9 @@ pub struct Window {
     shown: RefCell<Shown>,
     /// The chosen contact's id; empty for none.
     selected: RefCell<String>,
+    /// The contact `cloud-contacts open ID` asked for before any contact was read: shown by the first list that has
+    /// contacts, and forgotten there when it is not among them.
+    wanted: RefCell<Option<String>>,
     /// The ids the search matches; `None` without a search.
     visible: RefCell<Option<HashSet<String>>>,
     syncing: Cell<bool>,
@@ -170,6 +173,35 @@ impl Window {
 
     fn toast(&self, msg: &str) {
         self.shell.toast(msg);
+    }
+
+    /// Shows the contact `id`, for `cloud-contacts open ID`: its row chosen and in view, its card open (over the list
+    /// in the narrow layout), the search and the account filter cleared so that nothing hides it. Before the contacts
+    /// are read it waits for them; an ID no account has leaves the window as it was. Nothing moves under an open
+    /// add or edit dialog.
+    pub fn show_contact(self: &Rc<Self>, id: &str) {
+        if self.editing.borrow().is_some() {
+            return;
+        }
+        if self.shown.borrow().entries.is_empty() {
+            *self.wanted.borrow_mut() = Some(id.to_string());
+            return;
+        }
+        if self.shown.borrow().get(id).is_none() {
+            return;
+        }
+        // The search says it changed only after a moment, so the rows are filtered again here.
+        self.search.set_text("");
+        self.filter.set_selected(0);
+        self.follow_search();
+        let row = (0..)
+            .map_while(|i| self.list.row_at_index(i))
+            .find(|r| r.widget_name() == id);
+        let Some(row) = row else { return };
+        // Choosing the row shows its card (`connect_row_selected`); the keyboard on it brings it into view.
+        self.list.select_row(Some(&row));
+        row.grab_focus();
+        self.split.set_show_content(true);
     }
 
     fn connect(self: &Rc<Self>) {
@@ -1524,9 +1556,13 @@ impl Window {
                 self.list.select_row(Some(&row));
             }
         }
+        let any = !shown.entries.is_empty();
         drop(shown);
         self.follow_search();
         self.show_card();
+        if any && let Some(id) = self.wanted.take() {
+            self.show_contact(&id);
+        }
     }
 
     /// Filters the rows by the search text. In the wide layout a contact
@@ -1998,6 +2034,7 @@ fn build(app: &gtk::Application, banner: SignInBanner) -> Window {
         accounts: RefCell::default(),
         shown: RefCell::default(),
         selected: RefCell::default(),
+        wanted: RefCell::default(),
         visible: RefCell::default(),
         syncing: Cell::new(false),
         last_error: RefCell::default(),

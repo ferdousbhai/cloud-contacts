@@ -186,7 +186,9 @@ Text on a terminal, a JSON envelope when piped (`--json`, `--quiet`, `--ids-only
 An account that fails while the others answer is a warning (`meta.warnings`), not an error.
 A command exits 0 when it did what it was asked and 1 when it did not, with the error on stderr
 (the JSON error object when piped or with `--json`, whose `code` says what went wrong) and nothing
-on stdout. `cloud-contacts open` opens the window. `cloud-contacts --help` has the rest. For coding
+on stdout. `cloud-contacts open` opens the window, and `cloud-contacts open CONTACT_ID` opens it at one contact (its
+whole ID, as `list --ids-only` prints it; a window already open comes forward and shows the contact).
+`cloud-contacts --help` has the rest. For coding
 agents, `cloud-contacts skill install` installs the agent skill.
 
 ## Search panel for the Omarchy shell
@@ -199,7 +201,8 @@ A panel for finding a contact without opening the window, from the keyboard:
   first phone number (or its first email address, where it has no number): the first eight, and how many there are.
 - Up and Down choose, and Enter shows the contact's phone numbers and email addresses.
 - Enter on one of those copies it, says "Copied" and closes the panel.
-- Ctrl+O opens the Contacts window. Escape goes back from a contact to the list, and from the list closes the panel.
+- Ctrl+O opens the Contacts window, at the contact chosen in the panel when there is one. Escape goes back from a
+  contact to the list, and from the list closes the panel.
 
 It says so when Cloud Contacts isn't installed, when no account is linked (Enter then opens the window, where one
 is linked), when an account is signed out, and when nothing matches.
@@ -219,13 +222,14 @@ o.bind("SUPER + CTRL + ALT + C", "Contacts", { panel = "ferdousbhai.cloud-contac
 
 `omarchy-shell shell toggle ferdousbhai.cloud-contacts` opens and closes it from a script.
 
-The panel needs the `cloud-contacts` package (0.5.2 or later), installed as under [Install](#install), with an
-account linked. It searches by running `cloud-contacts --cached list`, which reads the contacts the app last fetched
+The panel needs the `cloud-contacts` package (0.5.2 or later; Ctrl+O opens the window at the chosen contact from
+0.5.4, and the window alone before), installed as under [Install](#install), with an account linked. It searches by running `cloud-contacts --cached list`, which reads the contacts the app last fetched
 from its files on this computer: nothing is sent anywhere as you type, and the panel itself talks to no network.
 So a contact added on another device is found here once the window (or `cloud-contacts refresh`, or mirroring's
 timer) has fetched it. It waits a moment after the last letter before it searches and runs one search at a time;
 when it opens it runs `cloud-contacts status`, which asks no network either. Nothing runs while it is closed: the
-bar icon is only an icon. The copy goes through `wl-copy`, so it is in Omarchy's clipboard history like any other.
+bar icon is only an icon. Ctrl+O runs `cloud-contacts open` with the chosen contact's ID, when `cloud-contacts open
+--help` says the installed app takes one. The copy goes through `wl-copy`, so it is in Omarchy's clipboard history like any other.
 The panel changes no contact, and removing it leaves the app and your contacts alone.
 
 ## From source

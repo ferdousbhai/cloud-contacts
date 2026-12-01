@@ -10,6 +10,8 @@ set -Eeuo pipefail
 # script under dev/qa.
 #
 # A script line `@sibling <app>/gws/<account> <address>` stages a Google sign-in another Cloud app has (see `run`).
+# A script line `@open <contact id>` starts the window as `cloud-contacts open <contact id>` does: with `open` and
+# the ID as its arguments.
 #
 #   dev/qa.sh <app-binary> <script.jsonl>...
 #   CLOUD_CONTACTS_QA_SHOTS=<dir>  where a script's `shot` paths are written (default: a scratch directory, removed)
@@ -118,13 +120,18 @@ run() {
   # A `language` command's catalog is named from the repository's root, as a script is; the app runs in the shots
   # directory, from which omui would read a relative path, so the app is given the whole path.
   local repo=${here%/dev}
-  sed -e '/^@sibling /d' -e "s|\"catalog\":\"dev/|\"catalog\":\"$repo/dev/|g" "$script" >"$root/script.jsonl"
+  # `@open <contact id>`: the window's arguments, as the command line hands them on.
+  local -a opens=()
+  local wanted
+  wanted=$(sed -n 's/^@open //p' "$script" | head -n 1)
+  [[ -z $wanted ]] || opens=(open "$wanted")
+  sed -e '/^@sibling /d' -e '/^@open /d' -e "s|\"catalog\":\"dev/|\"catalog\":\"$repo/dev/|g" "$script" >"$root/script.jsonl"
   local status=0
   (
     cd "$shots"
     exec "${env[@]}" GDK_BACKEND=broadway BROADWAY_DISPLAY=":$display" \
       OMUI_QA=1 OMUI_QA_INPUT="127.0.0.1:$port" OMUI_QA_FD=3 \
-      timeout "${OMUI_QA_TIMEOUT:-120}" "$app" <"$root/script.jsonl" 3>"$root/answers"
+      timeout "${OMUI_QA_TIMEOUT:-120}" "$app" "${opens[@]}" <"$root/script.jsonl" 3>"$root/answers"
   ) &
   app_pid=$!
   wait "$app_pid" || status=$?
@@ -134,7 +141,7 @@ run() {
 
   # Each command beside its answer; `quit`'s answer, or the failure that ended the run, comes last.
   echo "qa: $script"
-  grep -Ev '^[[:space:]]*(#|$|@sibling )' "$script" | awk -v answers="$root/answers" '
+  grep -Ev '^[[:space:]]*(#|$|@sibling |@open )' "$script" | awk -v answers="$root/answers" '
     { if ((getline answer < answers) > 0) { print "> " $0; print "< " answer } else { print "> " $0 " (not run)" } }
     END { while ((getline answer < answers) > 0) print "< " answer }'
   return "$status"

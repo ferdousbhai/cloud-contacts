@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "ferdousbhai.cloud-contacts",
   "name": "Cloud Contacts",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Ferdous Bhai",
   "license": "MIT",
   "description": "Find a contact from the keyboard: type a name, a number or an email address, press Enter for the contact's phone numbers and email addresses, and Enter again to copy one. It searches the iCloud and Google contacts that Cloud Contacts last fetched to this computer, so nothing is sent anywhere as you type. Opens from its bar icon or a key you bind. Needs the cloud-contacts package.",

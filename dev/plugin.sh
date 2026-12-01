@@ -196,15 +196,18 @@ if grep -nE 'XMLHttpRequest|WebSocket|https?://|fetch\(' "$plugin"/*.qml "$plugi
   exit 1
 fi
 # The bar is handed one command, whose every word is written in the file; the panel starts three, each a fixed
-# script with the command and its arguments as positional parameters.
+# script with the command and its arguments as positional parameters. The one argument that is not the panel's own
+# words or what was typed is a contact's ID for the window, and only through `Contacts.contactId`.
 ran=$(grep -ohE '\.run\(.*\)' "$plugin"/*.qml)
 [[ $ran == ".run(\"omarchy-shell shell toggle ferdousbhai.cloud-contacts '{}'\")" ]] \
   || { echo "FAIL the bar is handed: $ran"; exit 1; }
-scripts=$(grep -ohE "\"/bin/sh\", \"-c\",.*|^ *'command -v.*" "$plugin"/*.qml | sed 's/^ *//')
+scripts=$(grep -ohE "\"/bin/sh\", \"-c\",.*|^ *'if \[.*|^ *\+ 'command -v.*|^ *backend\.command, .*" "$plugin"/*.qml | sed 's/^ *//')
 expected=$(cat <<'SCRIPTS'
 "/bin/sh", "-c", 'exec "$0" "$@"', backend.command].concat(argv)
 "/bin/sh", "-c",
-'command -v uwsm-app >/dev/null 2>&1 && exec uwsm-app -- "$0" open; exec "$0" open', backend.command])
+'if [ -n "$1" ] && "$0" open --help 2>/dev/null | grep -q CONTACT_ID; then set -- open "$1"; else set -- open; fi; '
++ 'command -v uwsm-app >/dev/null 2>&1 && exec uwsm-app -- "$0" "$@"; exec "$0" "$@"',
+backend.command, Contacts.contactId(contactId)])
 "/bin/sh", "-c", 'exec "$0"', backend.copyCommand]
 SCRIPTS
 )
@@ -236,9 +239,11 @@ echo "ok   $(ls "$plugin"/*.qml | wc -l) files"
 
 echo "Panel scenes"
 for name in search-and-copy email-and-number escape typing words-are-one-argument no-match many no-values open-app \
-  timeout copy-fails forgets; do
+  open-contact timeout copy-fails forgets; do
   beside "$name"
 done
+beside open-contact-older-app old-app
+beside hostile-id hostile
 beside not-installed ok "" "$work/no-such-cloud-contacts"
 beside no-account unlinked
 beside signed-out signed-out

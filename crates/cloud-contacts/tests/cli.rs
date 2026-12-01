@@ -752,7 +752,8 @@ fn the_readme_lists_every_shortcut() {
 /// `cloud-contacts open`, and no command at all, run the window's binary in their place: in `../lib/cloud-contacts/`
 /// from the command line where the package puts it, off `PATH`, and beside it in a build tree. The package's
 /// `cloud-contacts-app` on `PATH`, the old command, runs `cloud-contacts open`. Without the window's binary it says so
-/// and exits 1.
+/// and exits 1. `cloud-contacts open CONTACT_ID` hands the window `open` and the ID, when the ID is written as one
+/// is; anything else after `open` is a usage error and no window.
 #[test]
 fn open_runs_the_window_beside_it_or_in_lib() {
     // The shared check: with no command, the app beside the binary, then the message without it.
@@ -767,7 +768,7 @@ fn open_runs_the_window_beside_it_or_in_lib() {
     let marker = tmp.path().join("ran");
     icloud_app::testing::write_script(
         &lib.join("cloud-contacts-app"),
-        &format!("#!/bin/sh\necho \"$#\" > '{}'\nexit 0\n", marker.display()),
+        &format!("#!/bin/sh\necho \"$#\" \"$@\" > '{}'\nexit 0\n", marker.display()),
     );
     // The old command, beside the installed one as the package puts it, runs `cloud-contacts open`, which runs the
     // window in lib (not the launcher again).
@@ -777,7 +778,7 @@ fn open_runs_the_window_beside_it_or_in_lib() {
         &launcher,
     )
     .unwrap();
-    for (program, args) in [(&cli, &["open"][..]), (&cli, &[]), (&launcher, &[])] {
+    let window = |program: &std::path::Path, args: &[&str]| {
         let _ = std::fs::remove_file(&marker);
         // A test thread forking while the copy was open for writing holds it busy for a moment.
         let out = (0..50)
@@ -796,14 +797,69 @@ fn open_runs_the_window_beside_it_or_in_lib() {
                 }
             })
             .unwrap();
+        let ran = std::fs::read_to_string(&marker).ok().map(|ran| ran.trim().to_string());
+        (out, ran)
+    };
+    for (program, args) in [(&cli, &["open"][..]), (&cli, &[]), (&launcher, &[])] {
+        let (out, ran) = window(program, args);
         assert_eq!(code(&out), 0, "{args:?}: {}", stderr(&out));
         // The window is given no arguments: with none, its binary opens the window rather than run a command.
-        assert_eq!(std::fs::read_to_string(&marker).unwrap().trim(), "0", "{args:?}");
+        assert_eq!(ran.as_deref(), Some("0"), "{args:?}");
     }
-    // `open` with options is a usage error, not a window.
+    // One contact's ID, as iCloud and Google write theirs: the window is given `open` and the ID, as one argument.
+    for id in [
+        "icloud:ANN-LEE",
+        "google:people/c1234567890",
+        "work-2:1F2E3D4C-0000-4000-8000-000000000000",
+    ] {
+        for program in [&cli, &launcher] {
+            let (out, ran) = window(program, &["open", id]);
+            assert_eq!(code(&out), 0, "{id}: {}", stderr(&out));
+            assert_eq!(ran, Some(format!("2 open {id}")), "{id}");
+        }
+    }
+    // What is not written as an ID, and anything beside the ID, is a usage error: no window, and nothing of it is
+    // handed on.
+    let long = format!("icloud:{}", "A".repeat(201));
+    for args in [
+        &["open", "ann lee"][..],
+        &["open", "ANN-LEE"],
+        &["open", "icloud:"],
+        &["open", ":ANN-LEE"],
+        &["open", "iCloud:ANN-LEE"],
+        &["open", "icloud:ANN LEE"],
+        &["open", "icloud:ANN\nLEE"],
+        &["open", "icloud:ANN\u{e9}"],
+        &["open", "-icloud:ANN-LEE"],
+        &["open", "icloud:$(id)"],
+        &["open", "icloud:ANN;LEE"],
+        &["open", ""],
+        &["open", &long],
+        &["open", "icloud:ANN-LEE", "icloud:BOB-BERG"],
+        &["open", "icloud:ANN-LEE", "--cached"],
+        &["open", "--cached"],
+    ] {
+        let (out, ran) = window(&cli, args);
+        assert_eq!(code(&out), 1, "{args:?}");
+        assert_eq!(ran, None, "{args:?}");
+        assert_eq!(stdout(&out), "", "{args:?}");
+        assert_eq!(envelope(&out.stderr)["error"]["code"], "usage", "{args:?}");
+    }
     let env = start();
     let (exit, e) = env.fails(&["open", "--cached"]);
     assert_eq!((exit, e["code"].as_str()), (1, Some("usage")));
+    let (_, e) = env.fails(&["open", "ann lee"]);
+    assert!(e["message"].as_str().unwrap().contains("\"ann lee\" is not one"), "{e}");
+    assert!(e["hint"].as_str().unwrap().contains("list --ids-only"), "{e}");
+    // The shell panel (plugin/Backend.qml) hands the chosen contact's ID on only when `open --help` names
+    // CONTACT_ID, which no package before `open CONTACT_ID` does; asking opens no window.
+    let (out, ran) = window(&cli, &["open", "--help"]);
+    assert_eq!((code(&out), ran), (0, None));
+    assert!(
+        stdout(&out).contains("cloud-contacts open [OPTIONS] [CONTACT_ID]"),
+        "{}",
+        stdout(&out)
+    );
 }
 
 /// One name, `cloud-contacts`, for the command, the package, the desktop entry, the icon and the window's class; the

@@ -42,6 +42,7 @@ cloud-contacts list [QUERY] [--account NAME]   # sorted by last name; QUERY: nam
 cloud-contacts show CONTACT                    # CONTACT: ID, `me`, name, email or phone number
 cloud-contacts export [CONTACT...] [--account NAME] [-o FILE]   # vCard 3.0
 cloud-contacts refresh                         # fetch every account now
+cloud-contacts open [CONTACT_ID]               # the window, for the person to look at; at one contact, by its whole ID
 ```
 
 Reads fetch every account first; `--cached` reads the last fetch instead.

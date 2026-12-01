@@ -69,6 +69,10 @@ ShellRoot {
     log.reload()
     return log.text().split("\n").filter(function(line) { return line !== "" })
   }
+  // The calls of the command that were for its window.
+  function opens() {
+    return root.calls().filter(function(line) { return line.indexOf('["open"') === 0 })
+  }
   function clipboard() {
     clip.reload()
     return clip.text()
@@ -282,7 +286,8 @@ ShellRoot {
         root.equal([root.card.confirming, root.closes], [false, 0], "nothing is copied")
       }}
     ],
-    // Ctrl+O opens the app's window and closes the panel.
+    // Ctrl+O opens the app's window and closes the panel. With no contact chosen it is `open` alone, and the app
+    // is not asked what it can open.
     "open-app": [
       root.open(), root.link("ready"),
       {run: function() {
@@ -293,6 +298,97 @@ ShellRoot {
       {run: function() {
         var calls = root.calls()
         root.equal(calls[calls.length - 2].indexOf('["uwsm-app","--","') === 0 && /","open"\]$/.test(calls[calls.length - 2]), true, "started as the app launcher starts an app")
+        root.equal(root.opens(), ['["open"]'], "the window alone")
+      }}
+    ],
+    // Ctrl+O with a contact chosen opens the window at that contact: the row with the cursor, and from a contact's
+    // values that contact. The ID is one argument after `open`, to an app whose `open --help` says it takes one.
+    "open-contact": [
+      root.open(), root.link("ready"),
+      {run: function() { root.type("acme") }},
+      root.answer("acme"),
+      {run: function() {
+        root.press(Qt.Key_Down)
+        root.equal(root.text("contactsRow1"), "Ann Lee", "the row with the cursor")
+        root.press(Qt.Key_O, Qt.ControlModifier)
+        root.equal(root.closes, 1, "the panel closes")
+      }},
+      {until: function() { return root.calls().indexOf('["open","icloud:ANN-LEE"]') >= 0 }, what: "the app to be opened at Ann Lee"},
+      {run: function() {
+        var calls = root.calls()
+        root.equal(root.opens(), ['["open","--help"]', '["open","icloud:ANN-LEE"]'], "asked what it opens, then opened at the contact")
+        root.equal(calls[calls.length - 2].indexOf('["uwsm-app","--","') === 0 && /","open","icloud:ANN-LEE"\]$/.test(calls[calls.length - 2]), true, "started as the app launcher starts an app")
+        root.closes = 0
+        root.card.present()
+      }},
+      root.link("ready"),
+      {run: function() { root.type("dana") }},
+      root.answer("dana"),
+      {run: function() {
+        root.press(Qt.Key_Return)
+        root.equal(root.card.view, "detail", "Dana Okafor's values")
+        root.press(Qt.Key_O, Qt.ControlModifier)
+      }},
+      {until: function() { return root.calls().indexOf('["open","google:people/c7"]') >= 0 }, what: "the app to be opened at Dana Okafor"},
+      {run: function() { root.equal(root.opens().slice(2), ['["open","--help"]', '["open","google:people/c7"]'], "the contact looked at") }},
+      // Letters typed since the rows were answered: the row under the cursor is an earlier word's, and nobody's.
+      {run: function() {
+        root.closes = 0
+        root.card.present()
+      }},
+      root.link("ready"),
+      {run: function() { root.type("acme") }},
+      root.answer("acme"),
+      {run: function() {
+        root.type("x")
+        root.press(Qt.Key_O, Qt.ControlModifier)
+      }},
+      {until: function() { return root.opens().length === 5 }, what: "the app to be opened"},
+      {run: function() { root.equal(root.opens()[4], '["open"]', "the window alone while the rows are an earlier word's") }}
+    ],
+    // A package from before `open CONTACT_ID` (0.5.3 and earlier) is opened as it always was: it is asked, says
+    // nothing of a contact's ID, and is given none.
+    "open-contact-older-app": [
+      root.open(), root.link("ready"),
+      {run: function() { root.type("acme") }},
+      root.answer("acme"),
+      {run: function() { root.press(Qt.Key_O, Qt.ControlModifier) }},
+      {until: function() { return root.calls().indexOf('["open"]') >= 0 }, what: "the app to be opened"},
+      {run: function() {
+        var calls = root.calls()
+        root.equal(root.opens(), ['["open","--help"]', '["open"]'], "asked, then opened without the contact")
+        root.equal(calls[calls.length - 2].indexOf('["uwsm-app","--","') === 0 && /","open"\]$/.test(calls[calls.length - 2]), true, "started as the app launcher starts an app")
+      }}
+    ],
+    // IDs that are not IDs (a command, an option, pages of letters): none is kept, so the window opens alone and
+    // nothing of them reaches a command line.
+    "hostile-id": [
+      root.open(), root.link("ready"),
+      {run: function() { root.type("eve") }},
+      root.answer("eve"),
+      {run: function() {
+        root.equal([root.backend.results[0].id, root.backend.results[1].id, root.backend.results[2].id], ["", "", ""], "no ID is kept of them")
+        root.equal(root.backend.results[3].id, "icloud:E0", "and a real one is")
+        root.press(Qt.Key_O, Qt.ControlModifier)
+      }},
+      {until: function() { return root.calls().indexOf('["open"]') >= 0 }, what: "the app to be opened"},
+      {run: function() {
+        root.equal(root.opens(), ['["open"]'], "the window alone, unasked")
+        root.closes = 0
+        root.card.present()
+      }},
+      root.link("ready"),
+      {run: function() { root.type("eve") }},
+      root.answer("eve"),
+      {run: function() {
+        // Whatever reaches the backend is held to the shape again.
+        var bad = ["icloud:$(touch pwned)", "icloud:a b", "--help", "-x:y", "icloud:", "ICLOUD:A", "icloud:a;touch pwned", "icloud:a\nb", 7, null, {}]
+        for (var i = 0; i < bad.length; i++) root.backend.openApp(bad[i])
+      }},
+      {until: function() { return root.opens().length === 12 }, what: "the app to be opened each time"},
+      {run: function() {
+        var opens = root.opens()
+        for (var i = 0; i < opens.length; i++) root.equal(opens[i], '["open"]', "nothing but the window")
       }}
     ],
     // Without the command the panel says what to install, and typing runs nothing.

@@ -3,7 +3,8 @@
 //! leaves GTK out of it, and a command starts in milliseconds.
 //!
 //! `cloud-contacts open`, or no command at all, opens the window by running
-//! the window's binary in its place: `cloud-contacts-app` in
+//! the window's binary in its place (`cloud-contacts open CONTACT_ID` hands it
+//! `open` and the ID, once the ID is written as one is, to show that contact): `cloud-contacts-app` in
 //! `../lib/cloud-contacts/` from this binary, where the package installs it
 //! (`/usr/lib/cloud-contacts/`), off `PATH`, since `cloud-contacts` is the one
 //! command a person runs; else beside it (a build tree). The package's
@@ -16,7 +17,14 @@ use std::path::PathBuf;
 fn main() {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.is_empty() || args == ["open"] {
-        open();
+        open(None);
+    }
+    // One contact's ID after `open`, written as an ID is: anything else is the command line's to refuse.
+    if let [command, id] = args.as_slice()
+        && command == "open"
+        && let Some(id) = id.to_str().filter(|id| cloud_contacts::book::valid_id(id))
+    {
+        open(Some(id));
     }
     std::process::exit(cloud_contacts::cli::run().into());
 }
@@ -46,10 +54,14 @@ fn app_binary() -> PathBuf {
 }
 
 /// Runs the window in this process's place, so the launcher and the compositor see the one process; returns only
-/// to say it could not.
-fn open() -> ! {
+/// to say it could not. With a contact's ID the window is given `open ID`, and with none no arguments at all.
+fn open(contact: Option<&str>) -> ! {
     let app = app_binary();
-    let err = std::process::Command::new(&app).exec();
+    let mut command = std::process::Command::new(&app);
+    if let Some(id) = contact {
+        command.args(["open", id]);
+    }
+    let err = command.exec();
     eprintln!(
         "cloud-contacts: cannot open the app ({}: {err}); run `cloud-contacts --help` for the command line",
         app.display()
