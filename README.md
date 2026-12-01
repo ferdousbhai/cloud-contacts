@@ -193,7 +193,7 @@ agents, `cloud-contacts skill install` installs the agent skill.
 
 A panel for finding a contact without opening the window, from the keyboard:
 
-![The panel: the letter typed, and the contacts it finds, each with its first number or address](docs/screenshots/panel.png)
+![The panel: the letter typed, and the contacts it finds, each with its first number or address](preview.png)
 
 - Type a name, a company, a number or an email address. The contacts that match appear as you type, each with its
   first phone number (or its first email address, where it has no number): the first eight, and how many there are.

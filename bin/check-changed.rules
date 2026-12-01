@@ -27,6 +27,7 @@ manifest.json                             plugin
 plugin/*                                  plugin
 dev/plugin.sh                             plugin
 dev/plugin/*                              plugin
+preview.png                               plugin   # the panel's picture for the marketplace: Omarchy's validator reads the whole repository
 
 # Read by the crate from outside its folder.
 README.md                                 rust     # tests/cli.rs holds its Keyboard table to the window's shortcuts

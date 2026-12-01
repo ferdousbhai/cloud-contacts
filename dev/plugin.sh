@@ -8,7 +8,9 @@
 # are made up.
 #
 #   dev/plugin.sh                                  every check
-#   dev/plugin.sh --look DIR [--theme NAME|DIR]    pictures of the panel's views, for looking at layout
+#   dev/plugin.sh --look DIR [--theme NAME|DIR] [--scale N]
+#                                                  pictures of the panel's views, for looking at layout; N times
+#                                                  the pixels (preview.png is `--scale 2`'s list.png)
 #
 # Needs an Omarchy shell (OMARCHY_PATH, default /usr/share/omarchy; a checkout of omacom/omarchy works), quickshell,
 # qmllint (qt6-declarative) and jq.
@@ -17,14 +19,16 @@ cd "$(dirname "$0")/.."
 
 root=$PWD
 plugin=$root/plugin
-look="" theme=""
+look="" theme="" scale=1
 while (($#)); do
   case $1 in
     --look) look=$2; shift 2 ;;
     --theme) theme=$2; shift 2 ;;
-    *) echo "usage: dev/plugin.sh [--look DIR [--theme NAME|DIR]]" >&2; exit 2 ;;
+    --scale) scale=$2; shift 2 ;;
+    *) echo "usage: dev/plugin.sh [--look DIR [--theme NAME|DIR] [--scale N]]" >&2; exit 2 ;;
   esac
 done
+[[ $scale =~ ^[1-4]$ ]] || { echo "dev/plugin.sh: --scale takes 1 to 4." >&2; exit 2; }
 
 omarchy=${OMARCHY_PATH:-/usr/share/omarchy}
 [[ -f $omarchy/shell/Commons/Translations.qml ]] || {
@@ -81,7 +85,7 @@ scene() {
     cd "$work/$name.cwd"
     env -i PATH="$work/bin:$PATH" HOME="$home" XDG_STATE_HOME="$home/.local/state" XDG_CONFIG_HOME="$home/.config" \
       XDG_RUNTIME_DIR="$work/runtime" OMARCHY_PATH="$omarchy" OMARCHY_LANGUAGE_FILE="$work/language" \
-      QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LANG=C.UTF-8 \
+      QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR="$scale" LANG=C.UTF-8 \
       CONTACTS_PLUGIN="$plugin" CONTACTS_COMMAND="$command" CONTACTS_COPY="$root/dev/plugin/fake-wl-copy" \
       CONTACTS_SCENE="$name" CONTACTS_SHOT="$shot" CONTACTS_FAKE_MODE="$mode" \
       CONTACTS_FAKE_LOG="$work/$name.calls" CONTACTS_FAKE_CLIP="$work/$name.clip" \

@@ -75,7 +75,8 @@ One crate, `crates/cloud-contacts`:
   every `Text` is `Text.PlainText`, lengths and lists are cut in `Contacts.js`, and no value reaches a command
   line (a copy is `wl-copy`'s standard input). `dev/plugin.sh` validates, lints and drives it offscreen through
   the scenes in `dev/plugin/shell.qml` on stand-in commands (`dev/plugin/fake-*`); `--look DIR` takes pictures
-  (README.md's is its `list.png`). Omarchy installs no plugin from a repository holding a symbolic link, so this
+  (`preview.png` at the root, which README.md shows and the plugin marketplace lists, is `--look DIR --scale 2`'s
+  `list.png`: made-up people only). Omarchy installs no plugin from a repository holding a symbolic link, so this
   one holds none (CLAUDE.md is a file that includes this one), which `dev/plugin.sh` checks. The manifest's
   `version` is the plugin's own, apart from the app's.
 

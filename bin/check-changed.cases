@@ -23,6 +23,7 @@ manifest.json                                           => plugin
 plugin/Card.qml                                         => plugin
 plugin/i18n/en.json                                     => plugin
 dev/plugin.sh                                           => plugin
+preview.png                                             => plugin
 dev/plugin/shell.qml dev/plugin/fake-cloud-contacts     => plugin
 plugin/Backend.qml crates/cloud-contacts/src/cli.rs     => rust qa plugin
 README.md manifest.json                                 => rust plugin
