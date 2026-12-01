@@ -213,6 +213,8 @@ omarchy plugin update ferdousbhai.cloud-contacts                                
 omarchy plugin remove ferdousbhai.cloud-contacts                                # remove it
 ```
 
+After an update the bar may keep running the previous version: the Omarchy shell (up to at least 4.6.0rc2) re-creates an updated plugin from code it loaded earlier ([omacom/omarchy#21053](https://github.com/omacom/omarchy/issues/21053)). If it looks or behaves unchanged, run `omarchy restart shell` once; turning the plugin off and on is not enough.
+
 A click on its bar icon opens it. For a key, add a line to `~/.config/hypr/bindings.lua` with keys of your own
 (`omarchy menu keybindings --print` lists the ones taken), after which the icon can come off the bar:
 
