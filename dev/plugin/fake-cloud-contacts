@@ -1,0 +1,84 @@
+#!/bin/bash
+# Stands in for `cloud-contacts` in the shell panel's checks (dev/plugin.sh): it answers `status --json` and
+# `--cached list --json -- WORDS` in the real command's JSON envelope, from an address book of made-up people, so the
+# checks need no account, no cache and no network. Every call is written to $CONTACTS_FAKE_LOG as a JSON array of
+# its arguments, one call a line, and a call that starts while another runs writes "OVERLAP".
+#
+# CONTACTS_FAKE_MODE: ok (default), unlinked (no account), signed-out (an account that needs signing in), failing
+# (every command fails as the real one does: exit 1, the error object on stderr), hostile (an address book of names
+# and values made to break a panel). The words "slow" take half a second to answer, "many" match 23 contacts.
+set -u
+mode=${CONTACTS_FAKE_MODE:-ok}
+log=${CONTACTS_FAKE_LOG:-/dev/null}
+
+jq -cn '$ARGS.positional' --args -- "$@" >>"$log"
+if [[ $log != /dev/null ]]; then
+  if mkdir "$log.running" 2>/dev/null; then
+    trap 'rmdir "$log.running" 2>/dev/null' EXIT
+  else
+    echo OVERLAP >>"$log"
+  fi
+fi
+
+fail() {
+  jq -cn --arg code "$1" --arg message "$2" '{ok: false, error: {code: $code, message: $message}}' >&2
+  exit 1
+}
+
+# The window: the checks only need to see that it was asked for.
+[[ ${1:-} == open ]] && exit 0
+
+[[ $mode != failing ]] || fail network 'the address book <b>did not</b> answer'
+
+book='[
+  {"id":"icloud:ACME-CO","name":"Acme Hardware","phones":[{"label":"main","value":"+1 555 010 0000"}],"emails":[]},
+  {"id":"icloud:BOB-BERG","name":"Bob Berg","phones":[{"label":"iPhone","value":"+47 555 01 234"}],"emails":[]},
+  {"id":"google:people/c7","name":"Dana Okafor","phones":[],"emails":[{"label":"home","value":"dana@okafor.example"}]},
+  {"id":"icloud:ANN-LEE","name":"Ann Lee","phones":[{"label":"mobile","value":"+1 (555) 010-0100"},{"label":"work","value":"+1 555 010 0199"}],"emails":[{"label":"work","value":"ann@acme.example"}]},
+  {"id":"google:people/c9","name":"Mira Santos","phones":[{"label":"mobile","value":"+351 555 010 321"}],"emails":[{"label":"home","value":"mira@santos.example"}]},
+  {"id":"icloud:NO-VALUES","name":"Noor Valdez","phones":[],"emails":[]}
+]'
+if [[ $mode == hostile ]]; then
+  # Names that are markup, that span lines or turn the reading direction, that go on for pages; values shaped like
+  # commands and like options; lists far too long, and entries that are no contact at all.
+  read -r -d '' hostile <<'JQ' || true
+[
+  {"id":"icloud:EVE","name":"<img src=\"https://example.invalid/t.png\"><b>Eve</b> &amp; co",
+   "phones":[{"label":"$(touch pwned)","value":"$(touch pwned); `touch pwned` \u0027; touch pwned #"},
+             {"label":"mobile","value":("9" * 400)},
+             {"label":"-o","value":"--paste-once"}],
+   "emails":[range(0; 500) | {"label":"work","value":"eve\(.)@example.invalid"}]},
+  {"id":"icloud:TWO","name":"Eve\nSecond\u202eenil","phones":"not a list","emails":[null, 7, {"value":{"nested":true}}]},
+  {"id":"icloud:LONG","name":("Eve " + ("x" * 5000)),"phones":[],"emails":[]},
+  "eve, not an object", null, 42, ["eve"]
+] + [range(0; 400) | {"id":"icloud:E\(.)","name":"Eve Number \(.)","phones":[],"emails":[]}]
+JQ
+  book=$(jq -cn "$hostile")
+fi
+
+case "$*" in
+  "status --json")
+    case $mode in
+      unlinked) accounts='[]' ;;
+      signed-out) accounts='[{"name":"icloud","provider":"icloud","label":"iCloud","signed_in":false,"detail":"sign in with icloud-session"},{"name":"google","provider":"google","label":"Google","signed_in":true,"detail":"someone@example.com"}]' ;;
+      *) accounts='[{"name":"icloud","provider":"icloud","label":"iCloud","signed_in":true,"detail":"someone@example.com"}]' ;;
+    esac
+    jq -cn --argjson accounts "$accounts" '{ok: true, data: {accounts: $accounts}, summary: "accounts"}'
+    ;;
+  "--cached list --json -- "*)
+    [[ $# == 5 ]] || fail usage "the words must be one argument, not $(($# - 4))"
+    words=$5
+    [[ $words != slow* ]] || sleep 0.5
+    if [[ $words == many ]]; then
+      found=$(jq -cn '[range(1; 24) | {"id":"icloud:M\(.)","name":"Many Person \(.)","phones":[{"label":"mobile","value":"+1 555 010 \(1000 + .)"}],"emails":[]}]')
+    elif [[ $mode == hostile ]]; then
+      found=$book
+    else
+      found=$(jq -c --arg words "$words" '[.[] | select([.name, .phones[].value, .emails[].value] | any(ascii_downcase | contains($words | ascii_downcase)))]' <<<"$book")
+    fi
+    jq -cn --argjson data "$found" '{ok: true, data: $data, summary: "\($data | length) contacts"}'
+    ;;
+  *)
+    fail usage "the panel may not run: $*"
+    ;;
+esac

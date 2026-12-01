@@ -65,6 +65,20 @@ One crate, `crates/cloud-contacts`:
   — a fake `gws` (`CLOUD_CONTACTS_GWS_COMMAND`, state in `FAKE_GWS_STATE`). `tests/cli.rs`
   (iCloud), `tests/google.rs` (both accounts), `tests/model.rs` (random edits, `--deep`).
 
+- `manifest.json`, `plugin/` — the search panel for the Omarchy shell (plugin `ferdousbhai.cloud-contacts`, QML run
+  by Quickshell inside the shell; installed with `omarchy plugin add <this repository>`, never by the package).
+  `Panel.qml` is the layer-shell window, `Card.qml` what it draws and every key, `Backend.qml` the only thing that
+  runs anything, `Contacts.js` what is kept of the answers, `Widget.qml` the bar icon that opens it. It runs
+  `cloud-contacts status --json` as it opens and `cloud-contacts --cached list --json -- WORDS` for what is typed
+  (the caches, no network: `tests/cli.rs` holds both to that and to the fields the panel reads), one at a time,
+  after a pause in the typing, the words always one argument. Everything it shows is an address book's text:
+  every `Text` is `Text.PlainText`, lengths and lists are cut in `Contacts.js`, and no value reaches a command
+  line (a copy is `wl-copy`'s standard input). `dev/plugin.sh` validates, lints and drives it offscreen through
+  the scenes in `dev/plugin/shell.qml` on stand-in commands (`dev/plugin/fake-*`); `--look DIR` takes pictures
+  (README.md's is its `list.png`). Omarchy installs no plugin from a repository holding a symbolic link, so this
+  one holds none (CLAUDE.md is a file that includes this one), which `dev/plugin.sh` checks. The manifest's
+  `version` is the plugin's own, apart from the app's.
+
 Dependencies on icloud-for-omarchy (icloud-session, icloud-app, icloud-app-ui) and on
 [omui](https://github.com/ferdousbhai/omui) (the window's look, theme, icons and widgets; no
 libadwaita, which `tests/cli.rs` checks) are pinned by git `rev` in the root `Cargo.toml`; bump
@@ -73,10 +87,12 @@ them deliberately. omui's Strata and Lucide notices ship in `THIRD_PARTY_NOTICES
 ## Commands
 
 ```sh
-bin/check            # shared support, rustfmt, clippy -D warnings, tests, app QA, installer tests
+bin/check            # shared support, rustfmt, clippy -D warnings, tests, app QA, shell panel, installer tests
 bin/check --changed  # only what the change can affect; .githooks/pre-push runs it so, against what the remote has
 bin/check --deep     # also the random-exploration suites
 NO_APP=1 bin/check   # on a machine without GTK 4: the command line and the library alone (without it, no GTK 4 fails)
+NO_PLUGIN=1 bin/check  # on a machine without an Omarchy shell or quickshell: everything but the shell panel
+dev/plugin.sh        # the shell panel alone (OMARCHY_PATH names another Omarchy); --look DIR for pictures
 git config core.hooksPath .githooks   # once per clone (NO_CHECK=1 skips the hook)
 cargo build --release                 # target/release/cloud-contacts and cloud-contacts-app
 bin/build-package "$(uname -m)"       # full package build as a regular Arch user
@@ -96,7 +112,7 @@ header has the command), and its Keyboard table lists every shortcut, as the win
 which `tests/cli.rs` holds both to. `dev/qa/language.jsonl` switches the language live with a stand-in Danish
 (`dev/qa/da.json`, which omui's QA `language` command loads).
 
-`bin/check --changed [BASE]` runs only the groups of checks (`rust`: clippy and the tests; `qa`: the window QA) that
+`bin/check --changed [BASE]` runs only the groups of checks (`rust`: clippy and the tests; `qa`: the window QA; `plugin`: the shell panel) that
 the files differing between BASE and the working tree can affect, and says first which and why (`--list`: says it
 and runs nothing; BASE defaults to where HEAD left origin's main). The rules are the table in
 `bin/check-changed.rules`, one line a path pattern, with the links folders do not show (README.md's Keyboard table,

@@ -132,6 +132,44 @@ fn lists_sorted_by_last_name_and_searches() {
     );
 }
 
+/// What the shell panel (plugin/Backend.qml) runs, and what it reads of the answers: `status --json` as it opens
+/// and `--cached list --json -- WORDS` for what is typed. Neither may reach the network (the panel runs the second
+/// as often as someone types), the words are one argument whatever they look like, and each contact has the name,
+/// the phones and the emails the panel shows. dev/plugin/fake-cloud-contacts answers in this shape.
+#[test]
+fn the_shell_panels_commands_read_the_cache_and_send_nothing() {
+    let env = start();
+    env.ok(&["list"]);
+    let sent = env.state.request_count();
+    let status = envelope(env.ok(&["status", "--json"]));
+    assert_eq!(status["ok"], true, "{status}");
+    assert_eq!(status["data"]["accounts"][0]["signed_in"], true, "{status}");
+    let found = envelope(env.ok(&["--cached", "list", "--json", "--", "ann lee"]));
+    assert_eq!(found["ok"], true, "{found}");
+    assert_eq!(names(&found["data"]), ["Ann Lee"]);
+    assert_eq!(
+        found["data"][0]["phones"],
+        json!([
+            { "label": "mobile", "value": "+1 (555) 010-0100" },
+            { "label": "work", "value": "+1 555 010 0199" }
+        ])
+    );
+    assert_eq!(
+        found["data"][0]["emails"],
+        json!([{ "label": "work", "value": "ann@acme.example" }])
+    );
+    // Words shaped like an option are words after `--`, and match nobody.
+    for words in ["--help", "-x'; $(id)"] {
+        let none = envelope(env.ok(&["--cached", "list", "--json", "--", words]));
+        assert_eq!(none["data"], json!([]), "{words}");
+    }
+    assert!(
+        env.state.requests_since(sent).is_empty(),
+        "{:?}",
+        env.state.requests_since(sent)
+    );
+}
+
 #[test]
 fn shows_a_contact_by_name_phone_email_or_me() {
     let env = start();

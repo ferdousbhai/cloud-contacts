@@ -8,8 +8,9 @@
 #
 #   rust  clippy, cargo test, and the libraries the built binaries link
 #   qa    the window built with feature `qa` and driven through dev/qa, and the libraries that build links
+#   plugin  the search panel for the Omarchy shell, validated, linted and driven through dev/plugin's scenes
 
-groups: rust qa
+groups: rust qa plugin
 
 # One crate: the library, the command line and the window are compiled together, and dev/qa.sh runs the window on
 # the fakes kept there (examples/fake_contacts.rs, tests/fake-gws).
@@ -19,6 +20,13 @@ crates/*                                  rust qa
 dev/qa.sh                                 qa
 dev/qa/*                                  qa
 dev/google-people.json                    qa
+
+# The shell panel and its checks: QML that nothing compiles, run on stand-ins for the commands. (What the real
+# command answers the panel is held by tests/cli.rs, which `crates/*` runs.)
+manifest.json                             plugin
+plugin/*                                  plugin
+dev/plugin.sh                             plugin
+dev/plugin/*                              plugin
 
 # Read by the crate from outside its folder.
 README.md                                 rust     # tests/cli.rs holds its Keyboard table to the window's shortcuts
@@ -39,8 +47,8 @@ bin/test-check-changed                    everything
 
 # Checked by what always runs, or by nothing bin/check has: prose, pictures, dev/preview.sh (syntax alone), the
 # installer and the release scripts (packaging/repo's tests), the shared support's record (bin/check-shared-support),
-# and the agent skills kept for working here (.agents/skills, with Claude Code's links to them in .claude/skills),
-# which nothing builds, ships or tests: the skill the command installs is skills/, above.
+# and the agent skills kept for working here (.agents/skills), which nothing builds, ships or tests: the skill the
+# command installs is skills/, above.
 AGENTS.md                                 nothing
 CLAUDE.md                                 nothing
 SHARED_SUPPORT.md                         nothing
@@ -49,7 +57,6 @@ LICENSE                                   nothing
 NOTICE                                    nothing
 docs/*                                    nothing
 .agents/*                                 nothing
-.claude/*                                 nothing
 .gitignore                                nothing
 .git-blame-ignore-revs                    nothing
 .github/FUNDING.yml                       nothing

@@ -1,0 +1,6 @@
+#!/bin/bash
+# Stands in for wl-copy in the shell panel's checks: what it is given on standard input is "the clipboard"
+# ($CONTACTS_FAKE_CLIP), and its arguments, of which there must be none, go beside it.
+set -u
+printf '%s\n' "$#" >"${CONTACTS_FAKE_CLIP:?}.args"
+cat >"$CONTACTS_FAKE_CLIP"

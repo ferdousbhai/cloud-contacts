@@ -1,0 +1,7 @@
+#!/bin/bash
+# Stands in for uwsm-app, which starts an app as the app launcher does, in the shell panel's checks: the real one
+# would start it in this desktop's session. It writes how it was called and runs the rest in its own place.
+set -u
+jq -cn '["uwsm-app"] + $ARGS.positional' --args -- "$@" >>"${CONTACTS_FAKE_LOG:-/dev/null}"
+[[ ${1:-} == -- ]] && shift
+exec "$@"

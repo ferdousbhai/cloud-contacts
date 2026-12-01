@@ -1,6 +1,7 @@
 #!/bin/bash
 # Every check a change must pass, run on this machine. .githooks/pre-push runs it before a push, with --changed
 # (NO_CHECK=1 skips it); enable the hook once per clone with `git config core.hooksPath .githooks`.
+# NO_APP=1 leaves out the window and NO_PLUGIN=1 the shell panel, on a machine without GTK 4 or an Omarchy shell.
 # `bin/check --deep` also runs the random-exploration suites (#[ignore = "deep: ..."]).
 #
 # `bin/check --changed [BASE]` runs only the groups of checks that the files differing between BASE and the working
@@ -95,6 +96,18 @@ if ((${#features[@]} == 0)); then
   fi
 fi
 
+# The search panel for the Omarchy shell (manifest.json, plugin/), loaded offscreen in a Quickshell of its own and
+# driven through its scenes on stand-in commands. It needs an Omarchy shell (OMARCHY_PATH), quickshell, qmllint and
+# jq, and like the window it fails without them rather than pass unchecked: NO_PLUGIN=1 leaves it out.
+if [[ ${NO_PLUGIN:-} == 1 ]]; then
+  echo "note: NO_PLUGIN=1: the shell panel is not checked" >&2
+elif selected plugin; then
+  step "shell panel (dev/plugin.sh)"
+  dev/plugin.sh
+else
+  skipped+=(plugin)
+fi
+
 # The binaries built above link nothing an older Omarchy ring lacks; the PKGBUILD holds the package's own to the same.
 # Either group builds both, so with neither there is nothing new to look at.
 if selected rust || selected qa; then
@@ -110,7 +123,8 @@ python3 packaging/repo/test_arch.py
 bash packaging/test-check-links.sh
 # bash -n reads one script (the rest would be its arguments), so one at a time.
 for script in bin/arch-run packaging/aur/cloud-contacts/PKGBUILD packaging/cloud-contacts-app bin/build-package bin/release bin/verify-release \
-  .githooks/pre-push dev/preview.sh dev/qa.sh bin/check-changed bin/test-check-changed; do
+  .githooks/pre-push dev/preview.sh dev/qa.sh bin/check-changed bin/test-check-changed \
+  dev/plugin.sh dev/plugin/fake-cloud-contacts dev/plugin/fake-wl-copy dev/plugin/fake-uwsm-app; do
   bash -n "$script"
 done
 

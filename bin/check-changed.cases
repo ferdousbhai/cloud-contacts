@@ -18,6 +18,15 @@ dev/qa/da.json                                          => qa
 dev/google-people.json                                  => qa
 dev/qa/browse.jsonl dev/qa/mirror.jsonl                 => qa
 
+# The shell panel's own.
+manifest.json                                           => plugin
+plugin/Card.qml                                         => plugin
+plugin/i18n/en.json                                     => plugin
+dev/plugin.sh                                           => plugin
+dev/plugin/shell.qml dev/plugin/fake-cloud-contacts     => plugin
+plugin/Backend.qml crates/cloud-contacts/src/cli.rs     => rust qa plugin
+README.md manifest.json                                 => rust plugin
+
 # Read by the crate from outside its folder.
 README.md                                               => rust
 skills/cloud-contacts/SKILL.md                          => rust
@@ -48,8 +57,7 @@ NOTICE                                                  => nothing
 docs/screenshots/contacts.png                           => nothing
 .agents/skills/faster-ci/SKILL.md                       => nothing
 .agents/skills/faster-ci/scripts/ci-times               => nothing
-.claude/skills/faster-ci                                => nothing
-.agents/skills/faster-ci/SKILL.md .claude/skills/faster-ci README.md => rust
+.agents/skills/faster-ci/SKILL.md CLAUDE.md README.md   => rust
 .gitignore                                              => nothing
 .git-blame-ignore-revs                                  => nothing
 .github/FUNDING.yml                                     => nothing

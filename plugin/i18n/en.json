@@ -1,0 +1,33 @@
+{
+  "widget.tooltip": "Find a contact",
+  "search.placeholder": "Search contacts",
+  "row.noName": "No name",
+  "state.start.title": "Type a name, a number or an email address",
+  "state.noMatch.title": "No contact matches “%1”",
+  "state.noMatch.detail": "This looks through the contacts Cloud Contacts last fetched. Ctrl O opens it, which fetches them again.",
+  "state.noValues.title": "No phone number or email address",
+  "state.noValues.detail": "Ctrl O opens Cloud Contacts, where the rest of this contact is.",
+  "state.missing.title": "Cloud Contacts isn’t installed",
+  "state.missing.detail": "This panel searches with the cloud-contacts command. Install the cloud-contacts package, then open the panel again.",
+  "state.unlinked.title": "No account is linked",
+  "state.unlinked.detail": "Open Cloud Contacts to link your iCloud or Google account. Its contacts can be found here once it has fetched them.",
+  "state.error.title": "Cloud Contacts couldn’t answer",
+  "state.error.detail": "The cloud-contacts command failed. Type again to try once more.",
+  "state.error.timeout": "The cloud-contacts command took too long. Type again to try once more.",
+  "notice.copied": "Copied",
+  "notice.copyFailed": "Couldn’t copy: wl-copy didn’t take it",
+  "notice.more": {
+    "one": "%1 of %2",
+    "other": "%1 of %2"
+  },
+  "notice.signedOut": {
+    "one": "%1 account is signed out. Its contacts are as they were last fetched: Ctrl O opens Cloud Contacts to sign in.",
+    "other": "%1 accounts are signed out. Their contacts are as they were last fetched: Ctrl O opens Cloud Contacts to sign in."
+  },
+  "hint.select": "Select",
+  "hint.details": "Phones and emails",
+  "hint.copy": "Copy",
+  "hint.openApp": "Open Cloud Contacts",
+  "hint.back": "Back",
+  "hint.close": "Close"
+}
