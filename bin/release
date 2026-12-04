@@ -17,7 +17,7 @@ cargo_version=$(git show "$source_commit:Cargo.toml" | sed -n 's/^version = "\(.
 # (packaging/repo/test.sh holds that to the tagged file). The release named is this one, or an earlier one that
 # published this same file.
 pinned=$(for page in README.md skills/cloud-contacts/SKILL.md; do git show "$source_commit:$page"; done \
-  | sed -n "s|^curl -fsSLO https://github.com/$gh_repo/releases/download/v\\([0-9.]*\\)/install.sh\$|\\1|p" | sort -u)
+  | sed -n "s|^  curl -fsSLo \"\\\$f\" https://github.com/$gh_repo/releases/download/v\\([0-9.]*\\)/install.sh \\&\\&\$|\\1|p" | sort -u)
 for pin in ${pinned:-?}; do
   [[ $pin != "$version" ]] || continue
   [[ $pin =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && git show "v$pin:packaging/repo/install.sh" 2>/dev/null \

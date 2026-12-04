@@ -225,7 +225,7 @@ class ReleaseTests(unittest.TestCase):
                 subprocess.run(['git', *args], cwd=root, check=True)
             (root / 'packaging/repo/install.sh').write_text('installer fixture\n')
             for page, pin in pins.items():
-                (root / page).write_text(f'curl -fsSLO https://github.com/ferdousbhai/cloud-contacts/releases/download/v{pin}/install.sh\n' if pin else 'no install command\n')
+                (root / page).write_text(f'  curl -fsSLo "$f" https://github.com/ferdousbhai/cloud-contacts/releases/download/v{pin}/install.sh &&\n' if pin else 'no install command\n')
             for args in (['add', '.'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'fixture'], ['tag', 'v0.4.2']):
                 subprocess.run(['git', *args], cwd=root, check=True)
             commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
