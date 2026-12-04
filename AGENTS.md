@@ -136,6 +136,10 @@ the run's summary, and has not passed.
   Omarchy's, 0 or 1: a failure exits 1 with stdout empty and the error on stderr (`cli::report`;
   the JSON error object in machine modes, its stable `code` the kind). Account failures beside others
   go to `meta.warnings`. Destructive commands take `--yes`. New commands go in the skill too.
+- A command that shows contacts says so where `GHOST_SOURCES` names a file (`sources.rs`): a line a contact it
+  lists (`list`: `listed`, the first hundred) or shows in full (`show`, an `export` of named contacts to its output:
+  `read`), which Ghost draws as cards under its answer (Ghost's CONTRACTS.md, "Sources"). It is no part of a
+  command's output, and the skill does not speak of it: the model is told nothing.
 - A new kind of account implements `Provider`, prefixes nothing itself (the book does) and is
   added to `book::open_account`, `config::PROVIDERS` and `accounts`.
 - Google's OAuth client is Cloud Calendar's Desktop-app client, in `google.rs` (its secret is

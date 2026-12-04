@@ -19,5 +19,6 @@ pub mod google;
 pub mod icloud;
 pub mod mirror;
 pub mod model;
+mod sources;
 pub mod store;
 pub mod vcard;

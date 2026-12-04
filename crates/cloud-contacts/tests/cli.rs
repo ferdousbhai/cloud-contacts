@@ -51,8 +51,27 @@ impl Env {
             .env("XDG_CONFIG_HOME", self.dir.path().join("config"))
             .args(args)
             .env("FAKE_CONTACTS_QUIET", "1")
+            // An agent's harness running the tests asks for what its commands show: these are not its commands.
+            .env_remove("GHOST_SOURCES")
             .output()
             .unwrap()
+    }
+
+    /// A run that is asked what it showed (`GHOST_SOURCES`): its standard output, and the file's lines after it.
+    fn said(&self, args: &[&str]) -> (String, Vec<Value>) {
+        let file = self.dir.path().join("sources.jsonl");
+        let out = command(env!("CARGO_BIN_EXE_cloud-contacts"), &self.base, self.dir.path())
+            .env("XDG_CONFIG_HOME", self.dir.path().join("config"))
+            .args(args)
+            .env("FAKE_CONTACTS_QUIET", "1")
+            .env("GHOST_SOURCES", &file)
+            .output()
+            .unwrap();
+        let lines = std::fs::read_to_string(&file).unwrap_or_default();
+        (
+            stdout(&out),
+            lines.lines().map(|l| serde_json::from_str(l).unwrap()).collect(),
+        )
     }
 
     fn ok(&self, args: &[&str]) -> String {
@@ -130,6 +149,46 @@ fn lists_sorted_by_last_name_and_searches() {
         text.contains("Ann Lee  (Acme, +1 (555) 010-0100, ann@acme.example)"),
         "{text}"
     );
+}
+
+/// Where `GHOST_SOURCES` names a file, a command that shows contacts adds a line a contact to it (Ghost's
+/// CONTRACTS.md, "Sources"), prints what it prints without it, and one that changes or only reports adds none.
+#[test]
+fn a_command_says_the_contacts_it_showed_where_it_is_asked() {
+    let env = start();
+    let plain = env.ok(&["list", "acme"]);
+    assert!(!env.dir.path().join("sources.jsonl").exists());
+
+    let (asked, said) = env.said(&["list", "acme", "--cached"]);
+    assert_eq!(asked, plain);
+    assert_eq!(
+        said,
+        [
+            json!({ "app": "cloud-contacts", "id": "icloud:ACME-CO", "how": "listed", "title": "Acme Hardware", "from": "icloud", "text": "+1 555 010 0000" }),
+            json!({ "app": "cloud-contacts", "id": "icloud:ANN-LEE", "how": "listed", "title": "Ann Lee", "from": "Acme", "text": "+1 (555) 010-0100, +1 555 010 0199, ann@acme.example" }),
+        ]
+    );
+    // Added to, in every output mode; a command that shows no contact adds nothing.
+    let (_, said) = env.said(&["show", "ann lee", "--cached", "--styled"]);
+    assert_eq!(said.len(), 3);
+    assert_eq!(
+        (said[2]["how"].as_str(), said[2]["id"].as_str()),
+        (Some("read"), Some("icloud:ANN-LEE"))
+    );
+    let (_, said) = env.said(&["export", "bob", "--cached"]);
+    assert_eq!(
+        (said.len(), said[3]["how"].as_str(), said[3]["title"].as_str()),
+        (4, Some("read"), Some("Bob Berg"))
+    );
+    for quiet in [
+        &["status"][..],
+        &["export", "--cached"],
+        &["duplicates", "--cached"],
+        &["show", "nobody at all", "--cached"],
+        &["edit", "bob", "--nickname", "Bobby"],
+    ] {
+        assert_eq!(env.said(quiet).1.len(), 4, "{quiet:?}");
+    }
 }
 
 /// What the shell panel (plugin/Backend.qml) runs, and what it reads of the answers: `status --json` as it opens

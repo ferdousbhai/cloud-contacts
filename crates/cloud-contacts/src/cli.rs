@@ -34,6 +34,7 @@ use crate::error::{Error, Kind};
 use crate::icloud::api::SessionTransport;
 use crate::mirror;
 use crate::model::{self, Change, Field, Multi};
+use crate::sources::{self, How};
 use crate::store::Store;
 use crate::vcard;
 
@@ -718,6 +719,7 @@ impl Cli {
         } else {
             rows.iter().map(|e| line(e, several)).collect::<String>()
         };
+        sources::say(How::Listed, rows.iter().copied());
         Ok(with_warnings(
             Response::new(data, contacts(rows.len()))
                 .human(human.trim_end())
@@ -730,6 +732,7 @@ impl Cli {
     fn show(&self, query: &str) -> Outcome {
         let shown = self.fresh(None)?;
         let e = resolve(&shown, query)?;
+        sources::say(How::Read, [e]);
         Ok(with_warnings(
             Response::new(contact_json(e), e.contact.display_name())
                 .human(detail(e).trim_end())
@@ -836,6 +839,10 @@ impl Cli {
         let text: String = chosen.iter().map(|e| vcard::card(&e.contact)).collect();
         let count = chosen.len();
         let ids: Vec<String> = chosen.iter().map(|e| e.id()).collect();
+        // The cards of the contacts it names, on its output: each shown in full. A whole book's, or a file's, are not.
+        if output.is_none() && !queries.is_empty() {
+            sources::say(How::Read, chosen.iter().copied());
+        }
         let resp = match output {
             Some(path) => {
                 // In one step: a write that fails leaves a file already there whole.
