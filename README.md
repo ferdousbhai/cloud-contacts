@@ -1,5 +1,23 @@
 # Cloud Contacts
 
+> **Retired on 2026-12-06.** Cloud Contacts is no longer developed and gets no more releases.
+> iCloud contacts are now `icloud contacts` in
+> [iCloud for Omarchy](https://github.com/ferdousbhai/icloud-for-omarchy) 0.17.0 and later, and
+> Google contacts are Google's [Workspace CLI](https://developers.google.com/workspace/guides/workspace-cli)
+> (`gwscli people`). The mirror between iCloud and Google has no replacement. The code and the
+> releases stay here as they were at 0.5.5.
+>
+> To remove it from a computer:
+>
+> ```sh
+> systemctl --user disable --now cloud-contacts-mirror.timer
+> sudo pacman -Rns cloud-contacts
+> sudo sed -i '\|^Include = /etc/pacman.d/cloud-contacts-.*\.conf$|d' /etc/pacman.conf
+> sudo rm -f /etc/pacman.d/cloud-contacts-*.conf
+> rm -f ~/.config/omarchy/hooks/pre-refresh-pacman.d/cloud-contacts-*
+> rm -rf ~/.config/cloud-contacts ~/.local/share/cloud-contacts ~/.config/omarchy/plugins/ferdousbhai.cloud-contacts
+> ```
+
 Your iCloud and Google contacts side by side on [Omarchy](https://omarchy.org) (and any Arch
 Linux): a GTK 4 window themed by Omarchy and a command line for scripts and AI agents. Search, call,
 email, add, edit, delete and export as vCard, in either account.
